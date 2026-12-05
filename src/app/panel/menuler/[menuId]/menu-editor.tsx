@@ -1,0 +1,240 @@
+"use client";
+
+import { useOptimistic, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
+import { Eye, EyeOff, ImageIcon, Pencil, Plus, Trash2 } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { ConfirmAction } from "@/components/app/confirm-action";
+import { DragHandle, SortableList } from "@/components/app/sortable";
+import { EmptyState } from "@/components/app/page-header";
+import { useServerAction } from "@/hooks/use-server-action";
+import { formatKurus } from "@/lib/money";
+import { cn } from "@/lib/utils";
+import {
+  createCategoryAction,
+  deleteCategoryAction,
+  reorderCategoriesAction,
+  reorderMenuItemsAction,
+  updateCategoryAction,
+} from "@/features/menu/actions";
+import type { MenuEditorData } from "@/server/services/menu";
+import { ItemDialog } from "./item-dialog";
+
+type Category = MenuEditorData["categories"][number];
+type Item = Category["items"][number];
+
+function applyOrder<T extends { id: string }>(list: T[], ids: string[]): T[] {
+  const byId = new Map(list.map((x) => [x.id, x]));
+  return ids.map((id) => byId.get(id)).filter((x): x is T => !!x);
+}
+
+/** Sıralamayı anında gösterir, sunucuya kaydeder; hata olursa sunucudaki sıraya döner. */
+function useOptimisticOrder<T extends { id: string }>(
+  list: T[],
+  save: (ids: string[]) => Promise<{ ok: boolean; error?: string }>,
+) {
+  const router = useRouter();
+  const [isPending, startTransition] = useTransition();
+  const [optimistic, setOptimistic] = useOptimistic(list, (current: T[], ids: string[]) => applyOrder(current, ids));
+  function reorder(ids: string[]) {
+    startTransition(async () => {
+      setOptimistic(ids);
+      const res = await save(ids);
+      if (!res.ok) {
+        toast.error(res.error ?? "Sıralama kaydedilemedi");
+        router.refresh();
+      }
+    });
+  }
+  return { items: optimistic, reorder, isPending };
+}
+
+export function MenuEditor({ menu }: { menu: MenuEditorData }) {
+  const categories = useOptimisticOrder(menu.categories, (ids) => reorderCategoriesAction(menu.id, ids));
+  // Pencere yalnızca kimlikleri tutar; ürün verisi her render'da güncel menüden okunur
+  // (görsel yüklenince/kaydedilince pencere de güncellenir).
+  const [dialog, setDialog] = useState<{ categoryId: string; itemId: string | null } | null>(null);
+  const categoryOptions = menu.categories.map((c) => ({ id: c.id, name: c.name }));
+  const dialogItem = dialog?.itemId
+    ? (menu.categories.flatMap((c) => c.items).find((i) => i.id === dialog.itemId) ?? null)
+    : null;
+
+  return (
+    <div className="flex flex-col gap-4">
+      {categories.items.length === 0 && <EmptyState>Bu menüde henüz kategori yok. Aşağıdan ilk kategoriyi ekleyin.</EmptyState>}
+      <div className="flex flex-col gap-4">
+        <SortableList items={categories.items} onReorder={categories.reorder}>
+          {(category) => (
+            <CategoryCard
+              menuId={menu.id}
+              category={category}
+              onAddItem={() => setDialog({ categoryId: category.id, itemId: null })}
+              onEditItem={(item) => setDialog({ categoryId: category.id, itemId: item.id })}
+            />
+          )}
+        </SortableList>
+      </div>
+      <AddCategory menuId={menu.id} />
+      <ItemDialog
+        menuId={menu.id}
+        categories={categoryOptions}
+        categoryId={dialog?.categoryId ?? ""}
+        item={dialogItem}
+        open={dialog !== null && (dialog.itemId === null || dialogItem !== null)}
+        onOpenChange={(o) => !o && setDialog(null)}
+      />
+    </div>
+  );
+}
+
+function CategoryCard({
+  menuId,
+  category,
+  onAddItem,
+  onEditItem,
+}: {
+  menuId: string;
+  category: Category;
+  onAddItem: () => void;
+  onEditItem: (item: Item) => void;
+}) {
+  const { pending, run } = useServerAction();
+  const [editing, setEditing] = useState(false);
+  const [name, setName] = useState(category.name);
+  const items = useOptimisticOrder(category.items, (ids) => reorderMenuItemsAction(menuId, category.id, ids));
+
+  function saveName(e: React.FormEvent) {
+    e.preventDefault();
+    run(() => updateCategoryAction(menuId, category.id, { name }), { onSuccess: () => setEditing(false) });
+  }
+
+  return (
+    <section className={cn("rounded-xl border bg-card", !category.isVisible && "opacity-70")}>
+      <header className="flex items-center gap-1 border-b p-2">
+        <DragHandle label={`${category.name} kategorisini sırala`} />
+        {editing ? (
+          <form onSubmit={saveName} className="flex flex-1 gap-2">
+            <Input value={name} onChange={(e) => setName(e.target.value)} autoFocus maxLength={60} />
+            <Button type="submit" disabled={pending}>
+              Kaydet
+            </Button>
+            <Button type="button" variant="ghost" onClick={() => (setEditing(false), setName(category.name))}>
+              Vazgeç
+            </Button>
+          </form>
+        ) : (
+          <>
+            <h2 className="flex-1 truncate text-lg font-semibold">
+              {category.name}
+              {!category.isVisible && (
+                <Badge variant="secondary" className="ml-2 align-middle">
+                  Gizli
+                </Badge>
+              )}
+            </h2>
+            <Button variant="ghost" size="icon-lg" aria-label="Kategori adını düzenle" onClick={() => setEditing(true)}>
+              <Pencil />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon-lg"
+              aria-label={category.isVisible ? "Kategoriyi gizle" : "Kategoriyi göster"}
+              disabled={pending}
+              onClick={() =>
+                run(() => updateCategoryAction(menuId, category.id, { isVisible: !category.isVisible }), {
+                  success: category.isVisible ? "Kategori gizlendi" : "Kategori gösteriliyor",
+                })
+              }
+            >
+              {category.isVisible ? <Eye /> : <EyeOff />}
+            </Button>
+            <ConfirmAction
+              title={`"${category.name}" silinsin mi?`}
+              description={`Kategorideki ${category.items.length} ürün de silinir. Bu menüyü kullanan tüm şubeler etkilenir.`}
+              confirmLabel="Sil"
+              destructive
+              pending={pending}
+              onConfirm={() => run(() => deleteCategoryAction(menuId, category.id), { success: "Kategori silindi" })}
+              trigger={(open) => (
+                <Button variant="ghost" size="icon-lg" aria-label="Kategoriyi sil" onClick={open}>
+                  <Trash2 />
+                </Button>
+              )}
+            />
+          </>
+        )}
+      </header>
+      <div className="flex flex-col divide-y">
+        <SortableList items={items.items} onReorder={items.reorder}>
+          {(item) => <ItemRow item={item} onEdit={() => onEditItem(item)} />}
+        </SortableList>
+      </div>
+      <div className="p-2">
+        <Button variant="ghost" className="w-full justify-start" size="lg" onClick={onAddItem}>
+          <Plus />
+          Ürün ekle
+        </Button>
+      </div>
+    </section>
+  );
+}
+
+function ItemRow({ item, onEdit }: { item: Item; onEdit: () => void }) {
+  return (
+    <div className={cn("flex items-center gap-2 bg-card px-2 py-1.5", !item.isVisible && "opacity-60")}>
+      <DragHandle label={`${item.name} ürününü sırala`} />
+      <button type="button" onClick={onEdit} className="flex min-w-0 flex-1 items-center gap-3 rounded-md p-1 text-left hover:bg-muted">
+        <div className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-md bg-muted">
+          {item.imagePath ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={`/api/uploads/${item.imagePath}`} alt="" className="size-full object-cover" loading="lazy" />
+          ) : (
+            <ImageIcon className="size-5 text-muted-foreground" />
+          )}
+        </div>
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="truncate font-medium">{item.name}</span>
+            {!item.isVisible && <Badge variant="secondary">Gizli</Badge>}
+            {item.tags.map((t) => (
+              <Badge key={t} variant="outline">
+                {t}
+              </Badge>
+            ))}
+          </div>
+          {item.description && <p className="truncate text-sm text-muted-foreground">{item.description}</p>}
+        </div>
+        <span className="shrink-0 font-medium tabular-nums">{formatKurus(item.priceKurus)}</span>
+      </button>
+    </div>
+  );
+}
+
+function AddCategory({ menuId }: { menuId: string }) {
+  const { pending, run } = useServerAction();
+  const [name, setName] = useState("");
+  return (
+    <form
+      className="flex gap-2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        run(() => createCategoryAction({ menuId, name }), { success: "Kategori eklendi", onSuccess: () => setName("") });
+      }}
+    >
+      <Input
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+        placeholder="Yeni kategori adı (ör. Tatlılar)"
+        maxLength={60}
+        className="h-10"
+      />
+      <Button type="submit" size="lg" disabled={pending || !name.trim()}>
+        <Plus />
+        Kategori ekle
+      </Button>
+    </form>
+  );
+}

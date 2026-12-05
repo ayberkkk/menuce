@@ -1,0 +1,357 @@
+// Menüce veri modeli
+//
+// Kiracı (restoran) izolasyonu:
+// - Kiracıya ait her tabloda `restaurantId` tutulur (alt tablolarda da tekrarlanır).
+// - İlişkiler bileşik anahtarla kurulur: (id, restaurantId). Böylece bir restoranın kaydı
+//   başka restoranın kaydına veritabanı seviyesinde bağlanamaz.
+// - RLS politikaları: prisma/migrations/*_rls/migration.sql
+// - Para alanları kuruş cinsinden Int'tir (12550 = ₺125,50).
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ───────────── Kimlik ve yetki ─────────────
+
+enum Role {
+  RESTAURANT_ADMIN // restoran yöneticisi (branchId = null)
+  WAITER // garson (branchId zorunlu)
+  CASHIER // kasa (branchId zorunlu)
+}
+
+model User {
+  id             String       @id @default(cuid())
+  email          String       @unique // küçük harfe çevrilmiş olarak saklanır
+  name           String
+  passwordHash   String
+  isSuperAdmin   Boolean      @default(false)
+  isActive       Boolean      @default(true)
+  // şifre sıfırlama / pasife alma / yetki değişikliğinde artırılır → eski oturumlar düşer
+  sessionVersion Int          @default(0)
+  restaurantId   String? // süper yönetici için null
+  restaurant     Restaurant?  @relation(fields: [restaurantId], references: [id])
+  memberships    Membership[]
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@unique([id, restaurantId])
+  @@index([restaurantId])
+}
+
+model Membership {
+  id                 String     @id @default(cuid())
+  restaurantId       String
+  userId             String
+  branchId           String? // RESTAURANT_ADMIN için null
+  role               Role
+  // kasiyere iptal/indirim/iade yetkisi
+  canVoidAndDiscount Boolean    @default(false)
+  restaurant         Restaurant @relation(fields: [restaurantId], references: [id])
+  user               User       @relation(fields: [userId, restaurantId], references: [id, restaurantId], onDelete: Cascade)
+  branch             Branch?    @relation(fields: [branchId, restaurantId], references: [id, restaurantId], onDelete: Cascade)
+  createdAt          DateTime   @default(now())
+
+  @@index([restaurantId])
+  @@index([userId])
+}
+
+// ───────────── Restoran / şube ─────────────
+
+model Restaurant {
+  id           String   @id @default(cuid())
+  slug         String   @unique
+  name         String
+  isActive     Boolean  @default(true)
+  logoPath     String?
+  primaryColor String   @default("#0F766E")
+  accentColor  String   @default("#F59E0B")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  users       User[]
+  memberships Membership[]
+  branches    Branch[]
+  menus       Menu[]
+}
+
+model Branch {
+  id           String     @id @default(cuid())
+  restaurantId String
+  slug         String // restoran içinde benzersiz
+  name         String
+  address      String?
+  isActive     Boolean    @default(true)
+  menuId       String
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id])
+  menu         Menu       @relation(fields: [menuId, restaurantId], references: [id, restaurantId])
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  memberships Membership[]
+  tables      Table[]
+  overrides   BranchItemOverride[]
+  checks      Check[]
+
+  @@unique([restaurantId, slug])
+  @@unique([id, restaurantId])
+}
+
+// ───────────── Menü ─────────────
+
+model Menu {
+  id           String     @id @default(cuid())
+  restaurantId String
+  name         String
+  copiedFromId String? // "bu şubeye özel yap" ile kopyalandıysa kaynak menü
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id])
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  branches   Branch[]
+  categories Category[]
+
+  @@unique([id, restaurantId])
+  @@index([restaurantId])
+}
+
+model Category {
+  id           String     @id @default(cuid())
+  restaurantId String
+  menuId       String
+  name         String
+  sortOrder    Int
+  isVisible    Boolean    @default(true)
+  menu         Menu       @relation(fields: [menuId, restaurantId], references: [id, restaurantId], onDelete: Cascade)
+  items        MenuItem[]
+
+  @@unique([id, restaurantId])
+  @@index([menuId, sortOrder])
+}
+
+model MenuItem {
+  id           String               @id @default(cuid())
+  restaurantId String
+  categoryId   String
+  name         String
+  description  String?
+  priceKurus   Int
+  imagePath    String?
+  allergens    String[]
+  tags         String[]
+  sortOrder    Int
+  isVisible    Boolean              @default(true)
+  category     Category             @relation(fields: [categoryId, restaurantId], references: [id, restaurantId], onDelete: Cascade)
+  overrides    BranchItemOverride[]
+  createdAt    DateTime             @default(now())
+  updatedAt    DateTime             @updatedAt
+
+  @@unique([id, restaurantId])
+  @@index([categoryId, sortOrder])
+}
+
+enum ItemAvailability {
+  SOLD_OUT // tükendi: QR menüde "Tükendi" etiketiyle görünür, garson ekleyemez
+  HIDDEN // bu şubede hiç görünmez
+}
+
+// Menüyü kopyalamadan şube bazında günlük stok durumu
+model BranchItemOverride {
+  restaurantId String
+  branchId     String
+  menuItemId   String
+  availability ItemAvailability
+  updatedById  String
+  updatedAt    DateTime         @updatedAt
+  branch       Branch           @relation(fields: [branchId, restaurantId], references: [id, restaurantId], onDelete: Cascade)
+  menuItem     MenuItem         @relation(fields: [menuItemId, restaurantId], references: [id, restaurantId], onDelete: Cascade)
+
+  @@id([branchId, menuItemId])
+  @@index([restaurantId])
+}
+
+// ───────────── Masa / adisyon / sipariş ─────────────
+
+model Table {
+  id           String   @id @default(cuid())
+  restaurantId String
+  branchId     String
+  name         String // "12", "B3"
+  section      String   @default("Salon") // Salon, Bahçe, Teras...
+  sortOrder    Int
+  isActive     Boolean  @default(true)
+  branch       Branch   @relation(fields: [branchId, restaurantId], references: [id, restaurantId])
+  checks       Check[]
+  createdAt    DateTime @default(now())
+
+  @@unique([branchId, name])
+  @@unique([id, restaurantId])
+  @@index([restaurantId])
+}
+
+enum CheckStatus {
+  OPEN // masada açık hesap var (masa "dolu")
+  BILL_REQUESTED // garson "hesap istendi" dedi (masa "kasada bekliyor")
+  CLOSED // ödendi, masa boşaldı
+  VOIDED // tamamı iptal edildi (yetkili + AuditLog)
+}
+
+// Adisyon: bir masanın açıldığı andan kapandığı ana kadarki hesap.
+// Her "Kasaya gönder" bu adisyona yeni bir Order olarak eklenir.
+// Bir masada aynı anda en fazla bir açık adisyon olabilir (kısmi benzersiz indeks, bkz. migration).
+model Check {
+  id            String      @id @default(cuid())
+  restaurantId  String
+  branchId      String
+  tableId       String
+  status        CheckStatus @default(OPEN)
+  openedById    String
+  closedById    String?
+  openedAt      DateTime    @default(now())
+  closedAt      DateTime?
+  // Önbellek alanları: servis katmanı her değişiklikte aynı transaction içinde günceller
+  subtotalKurus Int         @default(0)
+  discountKurus Int         @default(0)
+  totalKurus    Int         @default(0)
+  paidKurus     Int         @default(0)
+  version       Int         @default(0) // iyimser kilit
+  branch        Branch      @relation(fields: [branchId, restaurantId], references: [id, restaurantId])
+  table         Table       @relation(fields: [tableId, restaurantId], references: [id, restaurantId])
+  orders        Order[]
+  payments      Payment[]
+  discounts     Discount[]
+
+  @@unique([id, restaurantId])
+  @@index([branchId, status])
+  @@index([restaurantId, closedAt])
+}
+
+enum OrderSource {
+  WAITER
+  CUSTOMER_QR // ileride: müşterinin QR'dan siparişi
+}
+
+enum OrderStatus {
+  SENT // kasaya gönderildi
+  // ileride mutfak ekranı: PREPARING, READY, SERVED
+}
+
+model Order {
+  id           String      @id @default(cuid())
+  restaurantId String
+  branchId     String
+  checkId      String
+  source       OrderSource @default(WAITER)
+  status       OrderStatus @default(SENT)
+  createdById  String? // müşteri siparişinde null olabilir
+  createdAt    DateTime    @default(now())
+  check        Check       @relation(fields: [checkId, restaurantId], references: [id, restaurantId])
+  items        OrderItem[]
+
+  @@unique([id, restaurantId])
+  @@index([branchId, createdAt])
+  @@index([restaurantId, createdAt])
+}
+
+model OrderItem {
+  id             String    @id @default(cuid())
+  restaurantId   String
+  orderId        String
+  menuItemId     String? // ürün silinse de rapor bozulmasın diye ilişki yok, ad/fiyat kopyalanır
+  nameSnapshot   String
+  unitPriceKurus Int // o anki fiyatın kopyası
+  quantity       Int
+  note           String?
+  voidedQuantity Int       @default(0)
+  voidReason     String?
+  voidedById     String?
+  voidedAt       DateTime?
+  order          Order     @relation(fields: [orderId, restaurantId], references: [id, restaurantId])
+
+  @@index([orderId])
+  @@index([restaurantId, menuItemId])
+}
+
+enum DiscountType {
+  PERCENT
+  AMOUNT
+}
+
+model Discount {
+  id           String       @id @default(cuid())
+  restaurantId String
+  checkId      String
+  type         DiscountType
+  value        Int // PERCENT: baz puan (1000 = %10); AMOUNT: kuruş
+  amountKurus  Int // uygulandığı andaki hesaplanmış tutar
+  reason       String
+  createdById  String
+  createdAt    DateTime     @default(now())
+  removedAt    DateTime?
+  removedById  String?
+  check        Check        @relation(fields: [checkId, restaurantId], references: [id, restaurantId])
+
+  @@index([checkId])
+  @@index([restaurantId, createdAt])
+}
+
+enum PaymentMethod {
+  CASH
+  CARD
+}
+
+model Payment {
+  id            String        @id @default(cuid())
+  restaurantId  String
+  branchId      String
+  checkId       String
+  amountKurus   Int
+  method        PaymentMethod
+  cashierId     String
+  tenderedKurus Int? // nakitte müşterinin verdiği (para üstü hesabı için)
+  createdAt     DateTime      @default(now())
+  refundedAt    DateTime?
+  refundedById  String?
+  refundReason  String?
+  check         Check         @relation(fields: [checkId, restaurantId], references: [id, restaurantId])
+
+  @@index([checkId])
+  @@index([restaurantId, createdAt])
+}
+
+// ───────────── Denetim kaydı ─────────────
+
+enum AuditAction {
+  ORDER_ITEM_VOID
+  CHECK_VOID
+  DISCOUNT_APPLY
+  DISCOUNT_REMOVE
+  PAYMENT_REFUND
+  PRICE_CHANGE
+  MENU_COPY
+  STAFF_CREATE
+  STAFF_UPDATE
+  STAFF_DEACTIVATE
+  RESTAURANT_CREATE
+  RESTAURANT_STATUS_CHANGE
+}
+
+model AuditLog {
+  id           String      @id @default(cuid())
+  restaurantId String? // platform işlemlerinde null
+  branchId     String?
+  actorId      String
+  action       AuditAction
+  entityType   String
+  entityId     String
+  before       Json?
+  after        Json?
+  reason       String?
+  createdAt    DateTime    @default(now())
+
+  @@index([restaurantId, createdAt])
+}
