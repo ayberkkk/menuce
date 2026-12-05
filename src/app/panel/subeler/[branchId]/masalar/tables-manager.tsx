@@ -3,9 +3,9 @@
 import { useOptimistic, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { ListPlus, Pencil, Plus, Trash2 } from "lucide-react";
+import { Copy, Download, ExternalLink, ListPlus, Pencil, Plus, QrCode, RefreshCw, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { ConfirmAction } from "@/components/app/confirm-action";
@@ -19,6 +19,7 @@ import {
   createTableAction,
   createTablesBulkAction,
   deleteTableAction,
+  regenerateTableQrAction,
   reorderTablesAction,
   updateTableAction,
 } from "@/features/tables/actions";
@@ -29,9 +30,11 @@ interface TableRow {
   section: string;
   isActive: boolean;
   hasOpenCheck: boolean;
+  /** Masaya özel QR adresi (menü + şubede açıksa sipariş) */
+  qrUrl: string;
 }
 
-export function TablesManager({ branchId, tables }: { branchId: string; tables: TableRow[] }) {
+export function TablesManager({ branchId, tables, qrOrdering }: { branchId: string; tables: TableRow[]; qrOrdering: boolean }) {
   const router = useRouter();
   const [, startTransition] = useTransition();
   const [ordered, setOrder] = useOptimistic(tables, (cur: TableRow[], ids: string[]) => {
@@ -39,6 +42,8 @@ export function TablesManager({ branchId, tables }: { branchId: string; tables: 
     return ids.map((id) => byId.get(id)!).filter(Boolean);
   });
   const [editing, setEditing] = useState<TableRow | null>(null);
+  const [qrFor, setQrFor] = useState<string | null>(null);
+  const qrTable = tables.find((t) => t.id === qrFor) ?? null;
   const [bulkOpen, setBulkOpen] = useState(false);
   const sections = [...new Set([...SUGGESTED_SECTIONS, ...tables.map((t) => t.section)])];
 
@@ -76,11 +81,11 @@ export function TablesManager({ branchId, tables }: { branchId: string; tables: 
         <div className="overflow-hidden rounded-[10px] border bg-card">
           <div className="flex items-center gap-2 border-b border-[#eef0f3] bg-[#fafbfc] py-2.5 pr-3 pl-11">
             <MonoLabel className="flex-1">MASA · SÜRÜKLEYEREK SIRALAYIN</MonoLabel>
-            <MonoLabel className="w-[150px] text-right">AKTİF · DÜZENLE · SİL</MonoLabel>
+            <MonoLabel className="w-[190px] text-right">QR · AKTİF · DÜZENLE · SİL</MonoLabel>
           </div>
           <div className="divide-y divide-[#f1f2f5]">
             <SortableList items={ordered} onReorder={reorder}>
-              {(t) => <Row branchId={branchId} table={t} onEdit={() => setEditing(t)} />}
+              {(t) => <Row branchId={branchId} table={t} onEdit={() => setEditing(t)} onQr={() => setQrFor(t.id)} />}
             </SortableList>
           </div>
         </div>
@@ -91,12 +96,13 @@ export function TablesManager({ branchId, tables }: { branchId: string; tables: 
         ))}
       </datalist>
       <EditDialog branchId={branchId} table={editing} onClose={() => setEditing(null)} />
+      {qrTable && <TableQrDialog branchId={branchId} table={qrTable} qrOrdering={qrOrdering} onClose={() => setQrFor(null)} />}
       <BulkDialog branchId={branchId} open={bulkOpen} onOpenChange={setBulkOpen} />
     </div>
   );
 }
 
-function Row({ branchId, table, onEdit }: { branchId: string; table: TableRow; onEdit: () => void }) {
+function Row({ branchId, table, onEdit, onQr }: { branchId: string; table: TableRow; onEdit: () => void; onQr: () => void }) {
   const { pending, run } = useServerAction();
   return (
     <div className={cn("flex items-center gap-2 bg-card px-2 py-1.5", !table.isActive && "bg-[#fafbfc]")}>
@@ -111,6 +117,9 @@ function Row({ branchId, table, onEdit }: { branchId: string; table: TableRow; o
           {!table.isActive && <StatusBadge>Pasif</StatusBadge>}
         </div>
       </div>
+      <Button variant="ghost" size="icon-lg" aria-label={`${table.name} masasının QR kodu`} onClick={onQr} disabled={!table.isActive}>
+        <QrCode />
+      </Button>
       <Switch
         checked={table.isActive}
         disabled={pending || table.hasOpenCheck}
@@ -138,6 +147,83 @@ function Row({ branchId, table, onEdit }: { branchId: string; table: TableRow; o
         )}
       />
     </div>
+  );
+}
+
+function TableQrDialog({
+  branchId,
+  table,
+  qrOrdering,
+  onClose,
+}: {
+  branchId: string;
+  table: TableRow;
+  qrOrdering: boolean;
+  onClose: () => void;
+}) {
+  const { pending, run } = useServerAction();
+  const png = `/api/panel/subeler/${branchId}/qr?masa=${table.id}`;
+  // Anahtar yenilenince adres değişir; görsel önbelleğe takılmasın
+  const bust = encodeURIComponent(table.qrUrl.slice(-8));
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="grid-cols-[minmax(0,1fr)] sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>Masa {table.name} QR kodu</DialogTitle>
+          <DialogDescription>
+            {qrOrdering
+              ? "Müşteri bu kodu okutunca menüyü görür ve masadan sipariş verir; sipariş garson onayına düşer."
+              : "Bu kod şimdilik yalnızca menüyü açar. Şube ayarlarından \"QR'dan sipariş\" açılınca aynı kodla sipariş de verilebilir."}
+          </DialogDescription>
+        </DialogHeader>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={`${png}&indir=0&v=${bust}`}
+          alt={`Masa ${table.name} QR kodu`}
+          className="mx-auto size-56 rounded-[10px] border bg-white p-2"
+        />
+        <div className="flex items-center gap-2 rounded-[8px] bg-[#f6f7f9] px-3 py-2">
+          <code className="min-w-0 flex-1 truncate text-[12px]" title={table.qrUrl}>
+            {table.qrUrl.replace(/^https?:\/\//, "")}
+          </code>
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label="Adresi kopyala"
+            onClick={() => navigator.clipboard.writeText(table.qrUrl).then(() => toast.success("Adres kopyalandı"))}
+          >
+            <Copy />
+          </Button>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" nativeButton={false} render={<a href={png} download />}>
+            <Download />
+            PNG indir
+          </Button>
+          <Button variant="outline" nativeButton={false} render={<a href={table.qrUrl} target="_blank" rel="noreferrer" />}>
+            <ExternalLink />
+            Müşteri gibi aç
+          </Button>
+        </div>
+        <DialogFooter className="items-center sm:justify-between">
+          <p className="text-[11px] text-muted-foreground">Kart kaybolduysa ya da kopyalandıysa kodu yenileyin.</p>
+          <ConfirmAction
+            title={`Masa ${table.name} kodu yenilensin mi?`}
+            description="Eski kod (basılı kart) artık çalışmaz; bu masa için yeni kartı basmanız gerekir."
+            confirmLabel="Yenile"
+            destructive
+            pending={pending}
+            onConfirm={() => run(() => regenerateTableQrAction(branchId, table.id), { success: "Yeni QR kodu oluşturuldu" })}
+            trigger={(open) => (
+              <Button variant="ghost" onClick={open} disabled={pending}>
+                <RefreshCw />
+                Kodu yenile
+              </Button>
+            )}
+          />
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 

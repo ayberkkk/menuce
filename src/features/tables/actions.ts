@@ -27,6 +27,14 @@ export async function createTablesBulkAction(input: Parameters<typeof tables.cre
   });
 }
 
+export async function regenerateTableQrAction(branchId: string, tableId: string) {
+  const ctx = await requireRestaurantAdmin();
+  return runAction(async () => {
+    await tables.regenerateTableQrToken(ctx, tableId);
+    revalidateTables(branchId);
+  });
+}
+
 export async function updateTableAction(
   branchId: string,
   tableId: string,

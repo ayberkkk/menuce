@@ -31,6 +31,7 @@ const TENANT_TABLES = [
   "User",
   "Membership",
   "Branch",
+  "CustomerOrder",
   "Menu",
   "Category",
   "MenuItem",

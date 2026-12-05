@@ -97,6 +97,8 @@ model Branch {
   openingHours String?
   wifiName     String?
   wifiPassword String?
+  // Müşteri masadaki QR'dan sipariş verebilir (garson onayından geçer)
+  qrOrdering   Boolean    @default(false)
   isActive     Boolean    @default(true)
   menuId       String
   restaurant   Restaurant @relation(fields: [restaurantId], references: [id])
@@ -108,6 +110,7 @@ model Branch {
   tables      Table[]
   overrides   BranchItemOverride[]
   checks      Check[]
+  customerOrders CustomerOrder[]
 
   @@unique([restaurantId, slug])
   @@unique([id, restaurantId])
@@ -215,8 +218,11 @@ model Table {
   section      String   @default("Salon") // Salon, Bahçe, Teras...
   sortOrder    Int
   isActive     Boolean  @default(true)
+  // Masa QR'ındaki gizli anahtar; yenilenince eski kart çalışmaz
+  qrToken      String   @unique @default(dbgenerated("replace((gen_random_uuid())::text, '-'::text, ''::text)"))
   branch       Branch   @relation(fields: [branchId, restaurantId], references: [id, restaurantId])
   checks       Check[]
+  customerOrders CustomerOrder[]
   createdAt    DateTime @default(now())
 
   @@unique([branchId, name])
@@ -388,4 +394,38 @@ model AuditLog {
   createdAt    DateTime    @default(now())
 
   @@index([restaurantId, createdAt])
+}
+
+enum CustomerOrderStatus {
+  PENDING // garson onayı bekliyor
+  ACCEPTED // garson onayladı, sipariş kasaya geçti
+  REJECTED
+}
+
+/// Müşterinin masa QR'ından gönderdiği sipariş isteği. Onaylanınca gerçek Order oluşur.
+model CustomerOrder {
+  id               String              @id @default(cuid())
+  restaurantId     String
+  branchId         String
+  tableId          String
+  status           CustomerOrderStatus @default(PENDING)
+  /// [{ menuItemId, name, priceKurus, quantity, note }] — gönderildiği andaki ad/fiyat (bilgi amaçlı;
+  /// onayda fiyat yeniden menüden alınır)
+  items            Json
+  totalKurus       Int
+  note             String?
+  /// Müşteri cihazının istek kimliği: çift dokunma ikinci istek yazmaz
+  clientRequestId  String
+  orderId          String?
+  decidedById      String?
+  decidedAt        DateTime?
+  rejectReason     String?
+  createdAt        DateTime            @default(now())
+  branch           Branch              @relation(fields: [branchId, restaurantId], references: [id, restaurantId])
+  table            Table               @relation(fields: [tableId, restaurantId], references: [id, restaurantId])
+
+  @@unique([id, restaurantId])
+  @@unique([restaurantId, clientRequestId])
+  @@index([branchId, status, createdAt])
+  @@index([tableId, createdAt])
 }

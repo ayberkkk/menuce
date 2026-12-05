@@ -6,6 +6,7 @@ import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/
 import { formatKurus } from "@/lib/money";
 import { cn } from "@/lib/utils";
 import type { PublicCategory, PublicMenuAppearance, PublicMenuItem } from "@/server/services/public/menu";
+import { AddToCart, InCartBadge } from "./ordering";
 
 /**
  * Misafirin gördüğü menü gövdesi.
@@ -173,6 +174,7 @@ function ItemRow({ item, eager, onOpen }: { item: PublicMenuItem; eager: boolean
           <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1.5">
             <Price item={item} className="text-[16px]" />
             {item.soldOut && <SoldOut />}
+            <InCartBadge itemId={item.id} />
             <Tags tags={item.tags} />
           </div>
         </div>
@@ -218,12 +220,11 @@ function ItemCard({ item, eager, onOpen }: { item: PublicMenuItem; eager: boolea
             <Price item={item} className="shrink-0 text-[16px]" />
           </div>
           {item.description && <p className="line-clamp-3 text-[14px] leading-snug text-[var(--m-mut)]">{item.description}</p>}
-          {(item.soldOut || item.tags.length > 0) && (
-            <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-              {item.soldOut && <SoldOut />}
-              <Tags tags={item.tags} />
-            </div>
-          )}
+          <div className="mt-1.5 flex flex-wrap items-center gap-1.5 empty:hidden">
+            {item.soldOut && <SoldOut />}
+            <InCartBadge itemId={item.id} />
+            <Tags tags={item.tags} />
+          </div>
         </div>
       </button>
     </li>
@@ -261,6 +262,7 @@ function ItemTile({ item, eager, onOpen }: { item: PublicMenuItem; eager: boolea
           <div className="mt-auto flex flex-wrap items-center gap-1.5 pt-1">
             <Price item={item} className="text-[15px]" />
             {item.soldOut && <SoldOut />}
+            <InCartBadge itemId={item.id} />
           </div>
         </div>
       </button>
@@ -335,6 +337,8 @@ function ItemSheet({ item, onClose }: { item: PublicMenuItem | null; onClose: ()
                 )}
                 <p className="mt-3 text-[12px] leading-snug text-[var(--m-mut)]">Alerjiniz varsa sipariş vermeden önce lütfen personelimize danışın.</p>
               </div>
+              {/* Masa QR'ında: adet, not, sepete ekle. Ürün değişince bölüm sıfırlanır. */}
+              <AddToCart key={i.id} item={i} onAdded={onClose} />
             </div>
           </>
         )}

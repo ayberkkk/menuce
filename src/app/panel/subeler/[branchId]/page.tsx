@@ -27,6 +27,7 @@ export default async function BranchPage({ params }: PageProps<"/panel/subeler/[
         slug: branch.slug,
         address: branch.address,
         isActive: branch.isActive,
+        qrOrdering: branch.qrOrdering,
         info: {
           phone: branch.phone ?? "",
           openingHours: branch.openingHours ?? "",

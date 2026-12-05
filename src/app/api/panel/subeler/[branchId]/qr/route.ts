@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { isRestaurantAdmin, isTenantContext } from "@/server/auth/permissions";
 import { getAuthContext } from "@/server/auth/session";
 import { NotFoundError } from "@/server/errors";
-import { publicBaseUrl, publicMenuPath } from "@/server/public/url";
+import { publicBaseUrl, publicMenuPath, publicTablePath } from "@/server/public/url";
 import { renderQrPng, renderTableCardsPdf } from "@/server/qr/render";
 import { getBranchQrInfo } from "@/server/services/qr";
 
@@ -10,6 +10,7 @@ import { getBranchQrInfo } from "@/server/services/qr";
  * Şube QR kodu. Yalnızca restoran yöneticisi.
  *   ?bicim=png  → QR görseli (varsayılan)
  *   ?bicim=pdf  → A4'e 4'lü masa kartları (her aktif masa için bir kart)
+ *   ?masa=<id>  → PNG, o masanın kendi adresiyle (masadan sipariş)
  *   ?indir=0    → dosya olarak indirmek yerine tarayıcıda göster (panel önizlemesi)
  */
 export async function GET(request: NextRequest, { params }: RouteContext<"/api/panel/subeler/[branchId]/qr">) {
@@ -28,10 +29,16 @@ export async function GET(request: NextRequest, { params }: RouteContext<"/api/p
     throw error;
   }
 
-  const url = publicBaseUrl(request.nextUrl.origin) + publicMenuPath(info.restaurantSlug, info.branchSlug);
+  const base = publicBaseUrl(request.nextUrl.origin);
+  const tableId = request.nextUrl.searchParams.get("masa");
+  const table = tableId ? info.tables.find((t) => t.id === tableId) : null;
+  if (tableId && !table) return NextResponse.json({ error: "Masa bulunamadı" }, { status: 404 });
+  const url = table
+    ? base + publicTablePath(info.restaurantSlug, info.branchSlug, table.token)
+    : base + publicMenuPath(info.restaurantSlug, info.branchSlug);
   const format = request.nextUrl.searchParams.get("bicim") === "pdf" ? "pdf" : "png";
   const download = request.nextUrl.searchParams.get("indir") !== "0";
-  const baseName = `menuce-qr-${info.restaurantSlug}-${info.branchSlug}`;
+  const baseName = `menuce-qr-${info.restaurantSlug}-${info.branchSlug}${table ? `-masa-${table.name.replace(/[^A-Za-z0-9-]+/g, "")}` : ""}`;
 
   const body =
     format === "pdf"
@@ -41,7 +48,9 @@ export async function GET(request: NextRequest, { params }: RouteContext<"/api/p
           restaurantName: info.restaurantName,
           branchName: info.branchName,
           primaryColor: info.primaryColor,
-          tables: info.tables,
+          // Her kart masanın kendi adresini taşır: müşteri siparişinde masa buradan tanınır
+          tables: info.tables.map((t) => ({ name: t.name, url: base + publicTablePath(info.restaurantSlug, info.branchSlug, t.token) })),
+          ordering: info.qrOrdering,
         })
       : await renderQrPng(url);
 

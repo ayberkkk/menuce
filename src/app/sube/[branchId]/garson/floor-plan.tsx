@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Clock } from "lucide-react";
+import { BellRing, Clock } from "lucide-react";
 import { Elapsed } from "@/components/branch/elapsed";
 import { formatKurus } from "@/lib/money";
 import { cn } from "@/lib/utils";
@@ -32,7 +32,16 @@ const STATE = {
 
 type StateKey = keyof typeof STATE;
 
-export function FloorPlan({ branchId, tables }: { branchId: string; tables: FloorTable[] }) {
+export function FloorPlan({
+  branchId,
+  tables,
+  qrPending = [],
+}: {
+  branchId: string;
+  tables: FloorTable[];
+  /** QR siparişi onay bekleyen masaların kimlikleri */
+  qrPending?: string[];
+}) {
   const sections = [...new Set(tables.map((t) => t.section))];
   const [section, setSection] = useState<string | null>(null);
   const shown = section ? tables.filter((t) => t.section === section) : tables;
@@ -83,15 +92,17 @@ export function FloorPlan({ branchId, tables }: { branchId: string; tables: Floo
         {shown.map((t) => {
           const key: StateKey = t.check?.status ?? "empty";
           const s = STATE[key];
+          const qr = qrPending.includes(t.id);
           return (
             <li key={t.id}>
               <Link
                 href={`/sube/${branchId}/garson/masa/${t.id}`}
                 className={cn(
-                  "flex h-[116px] flex-col justify-between rounded-[12px] border p-3.5 transition-[transform,border-color] active:scale-[0.98]",
+                  "flex min-h-[116px] flex-col justify-between gap-1.5 rounded-[12px] border p-3.5 transition-[transform,border-color] active:scale-[0.98]",
                   s.card,
+                  qr && "ring-2 ring-[#e6a33a] ring-offset-1",
                 )}
-                aria-label={`Masa ${t.name}, ${s.label}${t.check ? `, ${formatKurus(t.check.totalKurus)}` : ""}`}
+                aria-label={`Masa ${t.name}, ${s.label}${qr ? ", QR siparişi onay bekliyor" : ""}${t.check ? `, ${formatKurus(t.check.totalKurus)}` : ""}`}
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
@@ -108,8 +119,14 @@ export function FloorPlan({ branchId, tables }: { branchId: string; tables: Floo
                     </span>
                     <span className="font-heading text-[17px] font-bold tabular-nums">{formatKurus(t.check.totalKurus)}</span>
                   </div>
-                ) : (
+                ) : qr ? null : (
                   <span className="text-[11px] text-[#9aa1ab]">Yeni sipariş</span>
+                )}
+                {qr && (
+                  <span className="flex items-center gap-1 text-[11px] font-semibold text-[#a1600e]">
+                    <BellRing className="size-3" aria-hidden />
+                    QR siparişi bekliyor
+                  </span>
                 )}
               </Link>
             </li>

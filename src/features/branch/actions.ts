@@ -47,6 +47,14 @@ export async function setBranchActiveAction(branchId: string, isActive: boolean)
   });
 }
 
+export async function setBranchQrOrderingAction(branchId: string, enabled: boolean) {
+  const ctx = await requireRestaurantAdmin();
+  return runAction(async () => {
+    await branch.setBranchQrOrdering(ctx, branchId, enabled);
+    revalidateBranches(ctx.restaurantId, branchId);
+  });
+}
+
 export async function makeBranchMenuOwnAction(branchId: string) {
   const ctx = await requireRestaurantAdmin();
   return runAction(async () => {

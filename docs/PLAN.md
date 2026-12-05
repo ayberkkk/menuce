@@ -582,6 +582,8 @@ e) Raporlar + CSV + AuditLog ekranı ✅
 f) README: kurulum, deploy, yedekleme (`pg_dump` cron örneği + geri yükleme) ✅
 g) Ek: tanıtım sayfası (`/`), yeni giriş ekranı, `/kayit` ile anında restoran hesabı (e-posta doğrulaması yok, IP başına saatte 5 kayıt) ✅
 h) Ek: QR menü görünümü sayfası (kapak, tema, düzen, köşe, karşılama, Instagram, kategori görselleri; şube başına saat/telefon/Wi-Fi) ✅
+i) Ek: menü düzenleyicide fotoğraf araçları (fotoğraf özeti, "fotoğrafsızları göster", satırdan tek tık/sürükle-bırak yükleme, dosya adıyla eşleştiren toplu yükleme) ✅
+j) Ek: müşterinin masa QR'ından siparişi — masa başına gizli anahtarlı QR (yenilenebilir), şube bazında aç/kapat, istek garson onayına düşer (`CustomerOrder`), onayda `placeOrder` ile kasaya geçer (kaynak `CUSTOMER_QR`); müşteri durumu canlı izler ✅
 
 Seed: süper yönetici, "Örnek Kebap" restoranı (yönetici + 2 garson + 1 kasa), 2 şube
 (ikisi de aynı menüyü paylaşır), ~6 kategori / ~25 ürün, her şubede 10 masa.

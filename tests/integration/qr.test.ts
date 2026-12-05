@@ -25,7 +25,11 @@ describe("getBranchQrInfo", () => {
       data: { restaurantId: a.restaurant.id, branchId: a.branch.id, name: "3", sortOrder: 2, isActive: false },
     });
     const info = await getBranchQrInfo(adminA, a.branch.id);
-    expect(info).toMatchObject({ restaurantSlug: "a-restoran", branchSlug: "merkez", tables: ["1", "2"] });
+    expect(info).toMatchObject({ restaurantSlug: "a-restoran", branchSlug: "merkez", qrOrdering: false });
+    expect(info.tables.map((t) => t.name)).toEqual(["1", "2"]);
+    // Her masanın kendine özel, 32 karakterlik anahtarı var
+    expect(info.tables.every((t) => /^[a-f0-9]{32}$/.test(t.token))).toBe(true);
+    expect(new Set(info.tables.map((t) => t.token)).size).toBe(2);
   });
 
   it("garson ve kasa QR indiremez", async () => {
@@ -63,7 +67,7 @@ describe("QR çıktıları", () => {
       restaurantName: "Çiğdem Şiş & Döner İşletmesi",
       branchName: "Üsküdar Ağaçaltı",
       primaryColor: "#0F766E",
-      tables: ["1", "2", "3", "4", "B1"],
+      tables: ["1", "2", "3", "4", "B1"].map((name) => ({ name, url: `https://menu.ornek.com/m/a/b/masa/${name}` })),
     });
     expect(Buffer.from(bytes.subarray(0, 5)).toString()).toBe("%PDF-");
     const doc = await PDFDocument.load(bytes);

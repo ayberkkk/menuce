@@ -3,7 +3,7 @@ import type { z } from "zod";
 import { hasBranchRole, isRestaurantAdmin, type TenantContext } from "@/server/auth/permissions";
 import { withTenant } from "@/server/db/tenant";
 import { ConflictError, NotFoundError, PermissionError, mapUnique } from "@/server/errors";
-import { availabilitySchema, branchCreateSchema, branchInfoSchema,
+import { availabilitySchema, branchCreateSchema, branchInfoSchema, id as idSchema,
   branchUpdateSchema } from "@/lib/schemas";
 import { publish } from "@/server/realtime/events";
 import { copyMenu } from "./menu";
@@ -49,6 +49,7 @@ export async function getBranch(ctx: TenantContext, branchId: string) {
         openingHours: true,
         wifiName: true,
         wifiPassword: true,
+        qrOrdering: true,
         isActive: true,
         menu: {
           select: {
@@ -122,6 +123,16 @@ export async function setBranchActive(ctx: TenantContext, branchId: string, isAc
       if (open > 0) throw new ConflictError("Şubede açık hesaplar var. Önce hesapları kapatın.");
     }
     const res = await db.branch.updateMany({ where: { id: branchId }, data: { isActive } });
+    if (res.count === 0) throw new NotFoundError("Şube");
+  });
+}
+
+/** Müşterinin masa QR'ından sipariş vermesini açar/kapatır. Kapatınca bekleyen istekler garsonda kalır. */
+export async function setBranchQrOrdering(ctx: TenantContext, branchId: string, enabled: boolean) {
+  assertAdmin(ctx);
+  idSchema.parse(branchId);
+  await withTenant(ctx, async (db) => {
+    const res = await db.branch.updateMany({ where: { id: branchId }, data: { qrOrdering: enabled } });
     if (res.count === 0) throw new NotFoundError("Şube");
   });
 }

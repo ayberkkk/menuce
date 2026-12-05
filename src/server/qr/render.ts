@@ -24,7 +24,10 @@ export interface TableCardsInput {
   branchName: string;
   primaryColor: string;
   /** Her masa için bir kart. Boşsa masa adı olmadan 4 kart basılır. */
-  tables: string[];
+  /** Her masa kendi adresini taşır; boşsa 4 adet adsız şube kartı basılır */
+  tables: { name: string; url: string }[];
+  /** Şubede QR'dan sipariş açık mı (kart yazısı) */
+  ordering?: boolean;
 }
 
 let fontBytes: Promise<Buffer> | null = null;
@@ -97,16 +100,18 @@ export async function renderTableCardsPdf(input: TableCardsInput): Promise<Uint8
   const muted = rgb(0.42, 0.42, 0.45);
   const cutLine = rgb(0.78, 0.78, 0.8);
 
-  const labels: (string | null)[] = input.tables.length ? input.tables.map(tableLabel) : [null, null, null, null];
+  const cards: { label: string | null; url: string }[] = input.tables.length
+    ? input.tables.map((t) => ({ label: tableLabel(t.name), url: t.url }))
+    : Array.from({ length: 4 }, () => ({ label: null, url: input.url }));
   const perPage = COLS * ROWS;
 
-  for (let p = 0; p < labels.length; p += perPage) {
+  for (let p = 0; p < cards.length; p += perPage) {
     const page = pdf.addPage([A4.w, A4.h]);
     // Kesim çizgileri
     page.drawLine({ start: { x: CARD.w, y: 0 }, end: { x: CARD.w, y: A4.h }, thickness: 0.5, color: cutLine, dashArray: [4, 4] });
     page.drawLine({ start: { x: 0, y: CARD.h }, end: { x: A4.w, y: CARD.h }, thickness: 0.5, color: cutLine, dashArray: [4, 4] });
 
-    labels.slice(p, p + perPage).forEach((label, i) => {
+    cards.slice(p, p + perPage).forEach(({ label, url }, i) => {
       const col = i % COLS;
       const row = Math.floor(i / COLS);
       const x0 = col * CARD.w;
@@ -127,10 +132,11 @@ export async function renderTableCardsPdf(input: TableCardsInput): Promise<Uint8
       }
 
       const qrSize = 176;
-      drawQr(page, input.url, cx - qrSize / 2, qrTop - qrSize - 6, qrSize);
+      drawQr(page, url, cx - qrSize / 2, qrTop - qrSize - 6, qrSize);
 
       const textY = qrTop - qrSize - 30;
-      centered(page, font, "Menüyü görmek için kameranızla okutun", { cx, y: textY, size: 11, maxWidth: inner, color: dark });
+      const caption = input.ordering && label ? "Menü ve sipariş için kameranızla okutun" : "Menüyü görmek için kameranızla okutun";
+      centered(page, font, caption, { cx, y: textY, size: 11, maxWidth: inner, color: dark });
       centered(page, font, input.displayUrl, { cx, y: textY - 16, size: 8, maxWidth: inner, color: muted });
       centered(page, font, "Menüce · Menün cebinde.", { cx, y: top - CARD.h + 18, size: 7, maxWidth: inner, color: muted });
     });

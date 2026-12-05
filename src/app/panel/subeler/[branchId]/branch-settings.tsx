@@ -14,6 +14,7 @@ import {
   assignBranchMenuAction,
   makeBranchMenuOwnAction,
   setBranchActiveAction,
+  setBranchQrOrderingAction,
   updateBranchAction,
   updateBranchInfoAction,
 } from "@/features/branch/actions";
@@ -26,6 +27,7 @@ interface Props {
     slug: string;
     address: string | null;
     isActive: boolean;
+    qrOrdering: boolean;
     info: { phone: string; openingHours: string; wifiName: string; wifiPassword: string };
     menu: { id: string; name: string };
     sharedWith: string[];
@@ -135,6 +137,31 @@ export function BranchSettings({ branch, menus, qr }: Props) {
               </Button>
             </div>
           </form>
+        </Panel>
+
+        <Panel title="QR'dan sipariş" bodyClassName="p-[18px]">
+          <label className="flex items-center justify-between gap-3">
+            <span className="min-w-0">
+              <span className="flex items-center gap-2 text-[13px] font-semibold">
+                Müşteri masadan sipariş verebilsin
+                <StatusBadge tone={branch.qrOrdering ? "ok" : "neutral"}>{branch.qrOrdering ? "Açık" : "Kapalı"}</StatusBadge>
+              </span>
+              <span className="mt-1 block text-[11px] text-muted-foreground">
+                Masa kartındaki QR okutulunca sepet açılır; sipariş garson ekranına &quot;onay bekliyor&quot; olarak düşer,
+                garson onaylayınca kasaya geçer. Kapalıyken QR yalnızca menüyü gösterir.
+              </span>
+              <Link href={`/panel/subeler/${branch.id}/masalar`} className="mt-1.5 inline-block text-[11px] font-semibold text-iris-foreground hover:underline">
+                Masaların QR kodları →
+              </Link>
+            </span>
+            <Switch
+              checked={branch.qrOrdering}
+              disabled={pending}
+              onCheckedChange={(v) =>
+                run(() => setBranchQrOrderingAction(branch.id, v), { success: v ? "QR'dan sipariş açıldı" : "QR'dan sipariş kapatıldı" })
+              }
+            />
+          </label>
         </Panel>
 
         <BranchInfoPanel branchId={branch.id} initial={branch.info} />

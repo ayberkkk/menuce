@@ -3,7 +3,7 @@ import type { z } from "zod";
 import type { TenantContext } from "@/server/auth/permissions";
 import { withTenant, type TenantDb } from "@/server/db/tenant";
 import { ConflictError, NotFoundError, mapUnique } from "@/server/errors";
-import { reorderSchema, tableBulkSchema, tableCreateSchema, tableUpdateSchema } from "@/lib/schemas";
+import { id as idSchema, reorderSchema, tableBulkSchema, tableCreateSchema, tableUpdateSchema } from "@/lib/schemas";
 import { assertAdmin } from "./guards";
 
 const NAME_TAKEN = "Bu şubede aynı adlı bir masa var";
@@ -20,10 +20,25 @@ export async function listTables(ctx: TenantContext, branchId: string) {
         section: true,
         sortOrder: true,
         isActive: true,
+        qrToken: true,
         _count: { select: { checks: { where: { status: { in: ["OPEN", "BILL_REQUESTED"] } } } } },
       },
     }),
   );
+}
+
+/** Masanın QR anahtarını yeniler: eski basılı kart artık sipariş veremez (kaybolan/çalınan kart). */
+export async function regenerateTableQrToken(ctx: TenantContext, tableId: string) {
+  assertAdmin(ctx);
+  idSchema.parse(tableId);
+  return withTenant(ctx, async (db) => {
+    const rows = await db.$queryRaw<{ qrToken: string }[]>`
+      UPDATE "Table" SET "qrToken" = replace(gen_random_uuid()::text, '-', '')
+      WHERE id = ${tableId} AND "restaurantId" = ${ctx.restaurantId}
+      RETURNING "qrToken"`;
+    if (rows.length === 0) throw new NotFoundError("Masa");
+    return rows[0].qrToken;
+  });
 }
 
 async function nextSortOrder(db: TenantDb, branchId: string) {

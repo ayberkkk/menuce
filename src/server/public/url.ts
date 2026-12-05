@@ -13,3 +13,8 @@ export function publicBaseUrl(fallbackOrigin?: string): string {
 export function publicMenuPath(restaurantSlug: string, branchSlug: string): string {
   return `/m/${restaurantSlug}/${branchSlug}`;
 }
+
+/** Masaya özel QR adresi: menü + (şubede açıksa) sipariş. */
+export function publicTablePath(restaurantSlug: string, branchSlug: string, token: string): string {
+  return `${publicMenuPath(restaurantSlug, branchSlug)}/masa/${token}`;
+}

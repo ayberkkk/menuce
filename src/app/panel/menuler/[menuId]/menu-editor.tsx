@@ -3,7 +3,7 @@
 import { useOptimistic, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Eye, EyeOff, ImageIcon, ImagePlus, Loader2, Pencil, Plus, Trash2, X } from "lucide-react";
+import { Eye, EyeOff, ImagePlus, Loader2, Pencil, Plus, Trash2, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -23,6 +23,7 @@ import {
 } from "@/features/menu/actions";
 import type { MenuEditorData } from "@/server/services/menu";
 import { ItemDialog } from "./item-dialog";
+import { IMAGE_ACCEPT, PhotoToolbar, uploadItemPhoto } from "./photo-tools";
 
 type Category = MenuEditorData["categories"][number];
 type Item = Category["items"][number];
@@ -63,21 +64,47 @@ export function MenuEditor({ menu }: { menu: MenuEditorData }) {
     ? (menu.categories.flatMap((c) => c.items).find((i) => i.id === dialog.itemId) ?? null)
     : null;
 
+  const allItems = menu.categories.flatMap((c) => c.items);
+  const [onlyMissing, setOnlyMissing] = useState(false);
+  // Hepsinin fotoğrafı yüklenince süzgeç kendiliğinden kapanır
+  const filtering = onlyMissing && allItems.some((i) => !i.imagePath);
+
   return (
     <div className="flex flex-col gap-4">
       {categories.items.length === 0 && <EmptyState>Bu menüde henüz kategori yok. Aşağıdan ilk kategoriyi ekleyin.</EmptyState>}
-      <div className="flex flex-col gap-4">
-        <SortableList items={categories.items} onReorder={categories.reorder}>
-          {(category) => (
-            <CategoryCard
-              menuId={menu.id}
-              category={category}
-              onAddItem={() => setDialog({ categoryId: category.id, itemId: null })}
-              onEditItem={(item) => setDialog({ categoryId: category.id, itemId: item.id })}
-            />
-          )}
-        </SortableList>
-      </div>
+      <PhotoToolbar menuId={menu.id} items={allItems} onlyMissing={filtering} onOnlyMissing={setOnlyMissing} />
+      {filtering ? (
+        // Süzgeç açıkken sıralama kapalı: alt küme sıralanamaz
+        <div className="flex flex-col gap-4">
+          {menu.categories
+            .filter((c) => c.items.some((i) => !i.imagePath))
+            .map((c) => (
+              <section key={c.id} className="rounded-xl border bg-card">
+                <header className="border-b px-4 py-3 text-lg font-semibold">{c.name}</header>
+                <div className="flex flex-col divide-y">
+                  {c.items
+                    .filter((i) => !i.imagePath)
+                    .map((item) => (
+                      <ItemRow key={item.id} menuId={menu.id} item={item} sortable={false} onEdit={() => setDialog({ categoryId: c.id, itemId: item.id })} />
+                    ))}
+                </div>
+              </section>
+            ))}
+        </div>
+      ) : (
+        <div className="flex flex-col gap-4">
+          <SortableList items={categories.items} onReorder={categories.reorder}>
+            {(category) => (
+              <CategoryCard
+                menuId={menu.id}
+                category={category}
+                onAddItem={() => setDialog({ categoryId: category.id, itemId: null })}
+                onEditItem={(item) => setDialog({ categoryId: category.id, itemId: item.id })}
+              />
+            )}
+          </SortableList>
+        </div>
+      )}
       <AddCategory menuId={menu.id} />
       <ItemDialog
         menuId={menu.id}
@@ -171,7 +198,7 @@ function CategoryCard({
       </header>
       <div className="flex flex-col divide-y">
         <SortableList items={items.items} onReorder={items.reorder}>
-          {(item) => <ItemRow item={item} onEdit={() => onEditItem(item)} />}
+          {(item) => <ItemRow menuId={menuId} item={item} onEdit={() => onEditItem(item)} />}
         </SortableList>
       </div>
       <div className="p-2">
@@ -184,19 +211,68 @@ function CategoryCard({
   );
 }
 
-function ItemRow({ item, onEdit }: { item: Item; onEdit: () => void }) {
+function ItemRow({ menuId, item, onEdit, sortable = true }: { menuId: string; item: Item; onEdit: () => void; sortable?: boolean }) {
+  const { pending, run } = useServerAction();
+  const [over, setOver] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+  const upload = (file: File) => run(() => uploadItemPhoto(menuId, item.id, file), { success: `${item.name}: fotoğraf yüklendi` });
+
   return (
-    <div className={cn("flex items-center gap-2 bg-card px-2 py-1.5", !item.isVisible && "opacity-60")}>
-      <DragHandle label={`${item.name} ürününü sırala`} />
+    <div
+      className={cn("flex items-center gap-2 bg-card px-2 py-1.5", !item.isVisible && "opacity-60", over && "bg-iris-soft ring-2 ring-iris ring-inset")}
+      // Fotoğrafı satırın üstüne sürükleyip bırakmak da yükler
+      onDragOver={(e) => {
+        if (e.dataTransfer.types.includes("Files")) {
+          e.preventDefault();
+          setOver(true);
+        }
+      }}
+      onDragLeave={() => setOver(false)}
+      onDrop={(e) => {
+        if (!e.dataTransfer.files.length) return;
+        e.preventDefault();
+        setOver(false);
+        const f = [...e.dataTransfer.files].find((x) => x.type.startsWith("image/"));
+        if (f) upload(f);
+        else toast.error("Bir görsel dosyası bırakın");
+      }}
+    >
+      {sortable && <DragHandle label={`${item.name} ürününü sırala`} />}
+      <button
+        type="button"
+        onClick={() => input.current?.click()}
+        disabled={pending}
+        aria-label={item.imagePath ? `${item.name} fotoğrafını değiştir` : `${item.name} için fotoğraf yükle`}
+        title={item.imagePath ? "Fotoğrafı değiştir (ya da yeni fotoğrafı buraya sürükleyin)" : "Fotoğraf yükle (ya da buraya sürükleyin)"}
+        className={cn(
+          "relative ml-1 flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-md text-muted-foreground transition-colors hover:text-iris-foreground",
+          item.imagePath ? "bg-muted" : "border border-dashed border-[#cfd3da] bg-[#f6f7f9] hover:border-iris",
+        )}
+      >
+        {item.imagePath ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={`/api/uploads/${item.imagePath}`} alt="" className="size-full object-cover" loading="lazy" />
+        ) : (
+          <ImagePlus className="size-5" aria-hidden />
+        )}
+        {pending && (
+          <span className="absolute inset-0 grid place-items-center bg-white/75">
+            <Loader2 className="size-4 animate-spin text-iris-foreground" aria-hidden />
+          </span>
+        )}
+      </button>
+      <input
+        ref={input}
+        type="file"
+        accept={IMAGE_ACCEPT}
+        className="hidden"
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          if (f) upload(f);
+          e.target.value = "";
+        }}
+      />
       <button type="button" onClick={onEdit} className="flex min-w-0 flex-1 items-center gap-3 rounded-md p-1 text-left hover:bg-muted">
-        <div className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-md bg-muted">
-          {item.imagePath ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={`/api/uploads/${item.imagePath}`} alt="" className="size-full object-cover" loading="lazy" />
-          ) : (
-            <ImageIcon className="size-5 text-muted-foreground" />
-          )}
-        </div>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="truncate font-medium">{item.name}</span>

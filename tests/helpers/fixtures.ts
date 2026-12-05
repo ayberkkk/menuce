@@ -14,6 +14,7 @@ export const TEST_PASSWORD = "Test.Sifre.123";
 
 const TABLES = [
   "AuditLog",
+  "CustomerOrder",
   "Payment",
   "Discount",
   "OrderItem",
@@ -144,6 +145,19 @@ export async function createRestaurantFixture(prefix: string) {
       cashierId: cashier.id,
     },
   });
+  // Reddedilmiş eski bir QR isteği (bekleyen listesine ve sayaçlara karışmaz)
+  const customerOrder = await db.customerOrder.create({
+    data: {
+      restaurantId: rid,
+      branchId: branch.id,
+      tableId: table.id,
+      status: "REJECTED",
+      items: [{ menuItemId: item.id, name: item.name, priceKurus: item.priceKurus, quantity: 1, note: null }],
+      totalKurus: item.priceKurus,
+      clientRequestId: `fixture-${prefix}`,
+      createdAt: new Date(Date.now() - 24 * 60 * 60 * 1000),
+    },
+  });
   const audit = await db.auditLog.create({
     data: {
       restaurantId: rid,
@@ -171,6 +185,7 @@ export async function createRestaurantFixture(prefix: string) {
     orderItem,
     discount,
     payment,
+    customerOrder,
     audit,
   };
 }

@@ -406,75 +406,8 @@ export async function sendOrder(ctx: TenantContext, input: z.input<typeof sendOr
         select: { id: true, checkId: true },
       });
       if (existing) return { orderId: existing.id, checkId: existing.checkId, duplicate: true };
-
-      const table = await db.table.findFirst({
-        where: { id: data.tableId, branchId: data.branchId, isActive: true, branch: { isActive: true } },
-        select: { id: true, branch: { select: { menuId: true } } },
-      });
-      if (!table) throw new NotFoundError("Masa");
-
-      const ids = [...new Set(data.items.map((l) => l.menuItemId))];
-      // Transaction tek bağlantı kullanır: sorgular sırayla çalışmalı (paralel değil)
-      const menuItems = await db.menuItem.findMany({
-        where: { id: { in: ids }, isVisible: true, category: { isVisible: true, menuId: table.branch.menuId } },
-        select: { id: true, name: true, priceKurus: true },
-      });
-      const overrides = await db.branchItemOverride.findMany({
-        where: { branchId: data.branchId, menuItemId: { in: ids } },
-        select: { menuItemId: true, availability: true },
-      });
-      const byId = new Map(menuItems.map((m) => [m.id, m]));
-      const availability = new Map(overrides.map((o) => [o.menuItemId, o.availability]));
-      for (const itemId of ids) {
-        const item = byId.get(itemId);
-        if (!item || availability.get(itemId) === "HIDDEN") {
-          throw new ValidationError("Sepette menüde artık olmayan bir ürün var. Sayfayı yenileyin.");
-        }
-        if (availability.get(itemId) === "SOLD_OUT") throw new ConflictError(`${item.name} tükendi`);
-      }
-
-      let check = await db.check.findFirst({
-        where: { tableId: data.tableId, status: { in: [...OPEN] } },
-        select: { id: true },
-      });
-      if (check) {
-        await lockCheck(db, check.id);
-      } else {
-        check = await db.check.create({
-          data: { restaurantId: ctx.restaurantId, branchId: data.branchId, tableId: data.tableId, openedById: ctx.userId },
-          select: { id: true },
-        });
-      }
-
-      const order = await db.order.create({
-        data: {
-          restaurantId: ctx.restaurantId,
-          branchId: data.branchId,
-          checkId: check.id,
-          createdById: ctx.userId,
-          clientRequestId: data.clientRequestId,
-        },
-        select: { id: true },
-      });
-      await db.orderItem.createMany({
-        data: data.items.map((l) => {
-          const item = byId.get(l.menuItemId)!;
-          return {
-            restaurantId: ctx.restaurantId,
-            orderId: order.id,
-            menuItemId: item.id,
-            nameSnapshot: item.name,
-            unitPriceKurus: item.priceKurus,
-            quantity: l.quantity,
-            note: l.note,
-          };
-        }),
-      });
-      // Hesap istendikten sonra yeni sipariş gelirse masa yeniden "dolu" olur
-      await db.check.updateMany({ where: { id: check.id, status: "BILL_REQUESTED" }, data: { status: "OPEN" } });
-      await recalc(db, check.id);
-      await publish(db, { t: "order.created", r: ctx.restaurantId, b: data.branchId, c: check.id, m: data.tableId });
-      return { orderId: order.id, checkId: check.id, duplicate: false };
+      const placed = await placeOrder(db, ctx, { ...data, source: "WAITER" });
+      return { ...placed, duplicate: false };
     });
 
   try {
@@ -484,6 +417,93 @@ export async function sendOrder(ctx: TenantContext, input: z.input<typeof sendOr
     if (isUniqueViolation(error)) return attempt();
     throw error;
   }
+}
+
+export interface OrderLineInput {
+  menuItemId: string;
+  quantity: number;
+  note: string | null;
+}
+
+/**
+ * Siparişi yazar (garson gönderimi ve müşteri siparişinin onayı ortak kullanır). Masada açık hesap
+ * yoksa açar. Ürünler o anki menüden doğrulanır; ad ve fiyat o anki değerden kopyalanır.
+ * Çağıran transaction içinde çalışır; yetkiyi çağıran denetler.
+ */
+export async function placeOrder(
+  db: TenantDb,
+  ctx: TenantContext,
+  data: { branchId: string; tableId: string; clientRequestId: string | null; items: OrderLineInput[]; source: "WAITER" | "CUSTOMER_QR" },
+) {
+  const table = await db.table.findFirst({
+    where: { id: data.tableId, branchId: data.branchId, isActive: true, branch: { isActive: true } },
+    select: { id: true, branch: { select: { menuId: true } } },
+  });
+  if (!table) throw new NotFoundError("Masa");
+
+  const ids = [...new Set(data.items.map((l) => l.menuItemId))];
+  // Transaction tek bağlantı kullanır: sorgular sırayla çalışmalı (paralel değil)
+  const menuItems = await db.menuItem.findMany({
+    where: { id: { in: ids }, isVisible: true, category: { isVisible: true, menuId: table.branch.menuId } },
+    select: { id: true, name: true, priceKurus: true },
+  });
+  const overrides = await db.branchItemOverride.findMany({
+    where: { branchId: data.branchId, menuItemId: { in: ids } },
+    select: { menuItemId: true, availability: true },
+  });
+  const byId = new Map(menuItems.map((m) => [m.id, m]));
+  const availability = new Map(overrides.map((o) => [o.menuItemId, o.availability]));
+  for (const itemId of ids) {
+    const item = byId.get(itemId);
+    if (!item || availability.get(itemId) === "HIDDEN") {
+      throw new ValidationError("Sepette menüde artık olmayan bir ürün var. Sayfayı yenileyin.");
+    }
+    if (availability.get(itemId) === "SOLD_OUT") throw new ConflictError(`${item.name} tükendi`);
+  }
+
+  let check = await db.check.findFirst({
+    where: { tableId: data.tableId, status: { in: [...OPEN] } },
+    select: { id: true },
+  });
+  if (check) {
+    await lockCheck(db, check.id);
+  } else {
+    check = await db.check.create({
+      data: { restaurantId: ctx.restaurantId, branchId: data.branchId, tableId: data.tableId, openedById: ctx.userId },
+      select: { id: true },
+    });
+  }
+
+  const order = await db.order.create({
+    data: {
+      restaurantId: ctx.restaurantId,
+      branchId: data.branchId,
+      checkId: check.id,
+      source: data.source,
+      createdById: ctx.userId,
+      clientRequestId: data.clientRequestId,
+    },
+    select: { id: true },
+  });
+  await db.orderItem.createMany({
+    data: data.items.map((l) => {
+      const item = byId.get(l.menuItemId)!;
+      return {
+        restaurantId: ctx.restaurantId,
+        orderId: order.id,
+        menuItemId: item.id,
+        nameSnapshot: item.name,
+        unitPriceKurus: item.priceKurus,
+        quantity: l.quantity,
+        note: l.note,
+      };
+    }),
+  });
+  // Hesap istendikten sonra yeni sipariş gelirse masa yeniden "dolu" olur
+  await db.check.updateMany({ where: { id: check.id, status: "BILL_REQUESTED" }, data: { status: "OPEN" } });
+  await recalc(db, check.id);
+  await publish(db, { t: "order.created", r: ctx.restaurantId, b: data.branchId, c: check.id, m: data.tableId });
+  return { orderId: order.id, checkId: check.id };
 }
 
 /** Garson "Hesap istendi" der (ya da geri alır). Kasada öne çıkar. */

@@ -11,7 +11,16 @@ import { menuVars } from "./theme";
  * QR menünün tamamı: kapak/başlık, şube bilgileri, menü gövdesi ve alt bilgi.
  * Herkese açık sayfa ve paneldeki canlı önizleme aynı bileşeni kullanır.
  */
-export function MenuView({ menu, preview = false }: { menu: PublicMenu; preview?: boolean }) {
+export function MenuView({
+  menu,
+  preview = false,
+  banner,
+}: {
+  menu: PublicMenu;
+  preview?: boolean;
+  /** Bilgi kartının altında (masa QR'ında masa ve sipariş bilgisi) */
+  banner?: React.ReactNode;
+}) {
   const { restaurant, branch, categories } = menu;
   const itemCount = categories.reduce((s, c) => s + c.items.length, 0);
 
@@ -25,6 +34,7 @@ export function MenuView({ menu, preview = false }: { menu: PublicMenu; preview?
       {/* Gövde, başlığın üstüne hafifçe biner */}
       <div className="relative -mt-5 flex flex-1 flex-col rounded-t-[min(var(--m-r),28px)] bg-[var(--m-bg)]">
         <InfoCard menu={menu} />
+        {banner}
         <div className="h-3" aria-hidden />
         <MenuBrowser categories={categories} layout={restaurant.menuLayout} preview={preview} />
       </div>

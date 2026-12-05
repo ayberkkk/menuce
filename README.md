@@ -87,6 +87,17 @@ Panel → **QR menü görünümü** (`/panel/gorunum`) sayfasında, sağdaki can
 
 Bu ayarlar restoran genelindedir. Çalışma saatleri, telefon ve Wi-Fi şube ayarlarındaki "QR menüde görünen bilgiler" bölümünden şube bazında girilir; boş bırakılan satır menüde görünmez.
 
+## Masadan QR siparişi
+
+- Şube ayarlarında **"QR'dan sipariş"** açılır (varsayılan kapalı). Kapalıyken masa QR'ı yalnızca menüyü gösterir.
+- Her masanın kendi gizli anahtarı vardır: `/m/<restoran>/<şube>/masa/<anahtar>`. Masa kartları PDF'i ve
+  **Şubeler → Masalar → QR** penceresi bu adresi basar. Kart kaybolursa "Kodu yenile" eski kartı geçersiz kılar.
+  Eski (şube adresli) basılı kartlar sipariş vermez; siparişe geçerken masa kartlarını yeniden basın.
+- Müşteri sepeti gönderir → garson ekranında **"QR siparişleri onay bekliyor"** (sesli uyarı, masa turuncu çerçeveli).
+  Garson onaylayınca sipariş kasaya geçer; reddederse açıklaması müşterinin telefonunda görünür.
+- Fiyatlar istemciden alınmaz; gönderimde ve onayda menüden yeniden okunur. Masada en fazla 3 bekleyen istek,
+  10 dakikada 8 istek; IP başına dakikada 10 gönderim.
+
 ## Garson ve kasa
 
 - Garson: `/sube/{şubeId}/garson` → masa planı → masaya dokun → ürünleri sepete ekle → **Kasaya gönder**. Sepet tarayıcıda masa bazında saklanır; bağlantı koparsa aynı istek kimliğiyle tekrar gönderilir, sipariş iki kez yazılmaz. "Stok durumu" ekranından ürün tükendi yapılabilir.

@@ -229,6 +229,28 @@ export const sendOrderSchema = z.object({
   items: z.array(orderLineSchema).min(1, "Sepet boş").max(100, "Tek seferde en fazla 100 kalem gönderilebilir"),
 });
 
+/** Müşterinin masa QR'ından gönderdiği sipariş isteği. */
+export const customerOrderSchema = z.object({
+  clientRequestId: z.uuid("Geçersiz istek kimliği"),
+  items: z.array(orderLineSchema).min(1, "Sepet boş").max(30, "Tek seferde en fazla 30 kalem gönderilebilir"),
+  note: z
+    .string()
+    .trim()
+    .max(200, "Not en fazla 200 karakter olabilir")
+    .optional()
+    .transform((v) => (v ? v : null)),
+});
+
+export const rejectCustomerOrderSchema = z.object({
+  customerOrderId: id,
+  reason: z
+    .string()
+    .trim()
+    .max(140, "Açıklama en fazla 140 karakter olabilir")
+    .optional()
+    .transform((v) => (v ? v : null)),
+});
+
 export const voidItemSchema = z.object({
   orderItemId: id,
   quantity: z.number().int().min(1, "Adet en az 1 olmalı").max(99),

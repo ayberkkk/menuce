@@ -13,7 +13,9 @@ export type BranchEventType =
   | "check.updated"
   | "payment.created"
   | "check.closed"
-  | "availability.changed";
+  | "availability.changed"
+  | "customer_order.created"
+  | "customer_order.decided";
 
 export interface BranchEvent {
   t: BranchEventType;
