@@ -62,6 +62,7 @@ export async function getMenuForEditor(ctx: TenantContext, menuId: string) {
             name: true,
             isVisible: true,
             sortOrder: true,
+            imagePath: true,
             items: {
               orderBy: { sortOrder: "asc" },
               select: {
@@ -125,8 +126,9 @@ export async function deleteMenu(ctx: TenantContext, menuId: string) {
       where: { category: { menuId } },
       select: { imagePath: true },
     });
+    const cats = await db.category.findMany({ where: { menuId }, select: { imagePath: true } });
     await db.menu.delete({ where: { id: menuId } });
-    return orphanedImages(db, items.map((i) => i.imagePath));
+    return orphanedImages(db, [...items.map((i) => i.imagePath), ...cats.map((c) => c.imagePath)]);
   });
   await Promise.all(images.map(deleteImage));
 }
@@ -147,6 +149,7 @@ export async function copyMenu(db: TenantDb, ctx: TenantContext, sourceMenuId: s
           name: true,
           sortOrder: true,
           isVisible: true,
+          imagePath: true,
           items: {
             orderBy: { sortOrder: "asc" },
             select: {
@@ -173,7 +176,15 @@ export async function copyMenu(db: TenantDb, ctx: TenantContext, sourceMenuId: s
   });
 
   const itemIdMap = new Map<string, string>();
-  const categories: { id: string; restaurantId: string; menuId: string; name: string; sortOrder: number; isVisible: boolean }[] = [];
+  const categories: {
+    id: string;
+    restaurantId: string;
+    menuId: string;
+    name: string;
+    sortOrder: number;
+    isVisible: boolean;
+    imagePath: string | null;
+  }[] = [];
   const items: {
     id: string;
     restaurantId: string;
@@ -190,7 +201,15 @@ export async function copyMenu(db: TenantDb, ctx: TenantContext, sourceMenuId: s
 
   for (const c of source.categories) {
     const categoryId = randomUUID();
-    categories.push({ id: categoryId, restaurantId: ctx.restaurantId, menuId: menu.id, name: c.name, sortOrder: c.sortOrder, isVisible: c.isVisible });
+    categories.push({
+      id: categoryId,
+      restaurantId: ctx.restaurantId,
+      menuId: menu.id,
+      name: c.name,
+      sortOrder: c.sortOrder,
+      isVisible: c.isVisible,
+      imagePath: c.imagePath,
+    });
     for (const { id: oldId, ...item } of c.items) {
       const newId = randomUUID();
       itemIdMap.set(oldId, newId);
@@ -245,11 +264,11 @@ export async function deleteCategory(ctx: TenantContext, categoryId: string) {
   const images = await withTenant(ctx, async (db) => {
     const category = await db.category.findUnique({
       where: { id: categoryId },
-      select: { items: { select: { imagePath: true } } },
+      select: { imagePath: true, items: { select: { imagePath: true } } },
     });
     if (!category) throw new NotFoundError("Kategori");
     await db.category.delete({ where: { id: categoryId } });
-    return orphanedImages(db, category.items.map((i) => i.imagePath));
+    return orphanedImages(db, [category.imagePath, ...category.items.map((i) => i.imagePath)]);
   });
   await Promise.all(images.map(deleteImage));
 }
@@ -260,9 +279,9 @@ export async function reorderCategories(ctx: TenantContext, input: z.input<typeo
   await withTenant(ctx, async (db) => {
     const existing = await db.category.findMany({ where: { menuId }, select: { id: true } });
     assertSameSet(existing.map((c) => c.id), orderedIds);
-    await Promise.all(
-      orderedIds.map((id, i) => db.category.updateMany({ where: { id }, data: { sortOrder: i } })),
-    );
+    for (const [i, id] of orderedIds.entries()) {
+      await db.category.updateMany({ where: { id }, data: { sortOrder: i } });
+    }
   });
 }
 
@@ -337,9 +356,9 @@ export async function reorderMenuItems(ctx: TenantContext, input: z.input<typeof
   await withTenant(ctx, async (db) => {
     const existing = await db.menuItem.findMany({ where: { categoryId }, select: { id: true } });
     assertSameSet(existing.map((c) => c.id), orderedIds);
-    await Promise.all(
-      orderedIds.map((id, i) => db.menuItem.updateMany({ where: { id }, data: { sortOrder: i } })),
-    );
+    for (const [i, id] of orderedIds.entries()) {
+      await db.menuItem.updateMany({ where: { id }, data: { sortOrder: i } });
+    }
   });
 }
 
@@ -367,6 +386,18 @@ export async function setMenuItemImage(ctx: TenantContext, itemId: string, image
   await Promise.all(images.map(deleteImage));
 }
 
+/** Kategori görselini değiştirir; artık kullanılmayan eski dosyayı siler. */
+export async function setCategoryImage(ctx: TenantContext, categoryId: string, imagePath: string | null) {
+  assertAdmin(ctx);
+  const images = await withTenant(ctx, async (db) => {
+    const category = await db.category.findUnique({ where: { id: categoryId }, select: { imagePath: true } });
+    if (!category) throw new NotFoundError("Kategori");
+    await db.category.update({ where: { id: categoryId }, data: { imagePath } });
+    return orphanedImages(db, [category.imagePath]);
+  });
+  await Promise.all(images.map(deleteImage));
+}
+
 // ───────────── yardımcılar ─────────────
 
 function assertSameSet(existing: string[], ordered: string[]) {
@@ -377,14 +408,15 @@ function assertSameSet(existing: string[], ordered: string[]) {
   }
 }
 
-/** Verilen görsel yollarından artık hiçbir ürünün kullanmadıklarını döndürür. */
+/**
+ * Verilen görsel yollarından artık hiçbir ürünün ya da kategorinin kullanmadıklarını döndürür
+ * (menü kopyaları aynı dosyayı paylaşır).
+ */
 async function orphanedImages(db: TenantDb, paths: (string | null)[]): Promise<string[]> {
   const unique = [...new Set(paths.filter((p): p is string => !!p))];
   if (unique.length === 0) return [];
-  const stillUsed = await db.menuItem.findMany({
-    where: { imagePath: { in: unique } },
-    select: { imagePath: true },
-  });
-  const used = new Set(stillUsed.map((i) => i.imagePath));
+  const usedByItems = await db.menuItem.findMany({ where: { imagePath: { in: unique } }, select: { imagePath: true } });
+  const usedByCategories = await db.category.findMany({ where: { imagePath: { in: unique } }, select: { imagePath: true } });
+  const used = new Set([...usedByItems, ...usedByCategories].map((i) => i.imagePath));
   return unique.filter((p) => !used.has(p));
 }

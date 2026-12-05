@@ -1,4 +1,5 @@
 import "server-only";
+import { startOfIstanbulDay, startOfIstanbulMonth } from "@/lib/time";
 import type { z } from "zod";
 import type { AuthContext } from "@/server/auth/permissions";
 import { withSystem } from "@/server/db/system";
@@ -17,18 +18,16 @@ import { assertSuperAdmin } from "../guards";
 export async function platformSummary(ctx: AuthContext) {
   assertSuperAdmin(ctx);
   const now = new Date();
-  const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
-  const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const startOfMonth = startOfIstanbulMonth(now);
+  const startOfDay = startOfIstanbulDay(now);
   return withSystem(async (db) => {
-    const [activeRestaurants, totalRestaurants, branches, ordersTotal, ordersMonth, ordersToday] =
-      await Promise.all([
-        db.restaurant.count({ where: { isActive: true } }),
-        db.restaurant.count(),
-        db.branch.count({ where: { isActive: true } }),
-        db.order.count(),
-        db.order.count({ where: { createdAt: { gte: startOfMonth } } }),
-        db.order.count({ where: { createdAt: { gte: startOfDay } } }),
-      ]);
+    // Transaction tek bağlantı kullanır: sorgular sırayla çalışmalı (paralel değil)
+    const activeRestaurants = await db.restaurant.count({ where: { isActive: true } });
+    const totalRestaurants = await db.restaurant.count();
+    const branches = await db.branch.count({ where: { isActive: true } });
+    const ordersTotal = await db.order.count();
+    const ordersMonth = await db.order.count({ where: { createdAt: { gte: startOfMonth } } });
+    const ordersToday = await db.order.count({ where: { createdAt: { gte: startOfDay } } });
     return { activeRestaurants, totalRestaurants, branches, ordersTotal, ordersMonth, ordersToday };
   });
 }

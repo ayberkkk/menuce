@@ -3,7 +3,9 @@ import type { z } from "zod";
 import { hasBranchRole, isRestaurantAdmin, type TenantContext } from "@/server/auth/permissions";
 import { withTenant } from "@/server/db/tenant";
 import { ConflictError, NotFoundError, PermissionError, mapUnique } from "@/server/errors";
-import { availabilitySchema, branchCreateSchema, branchUpdateSchema } from "@/lib/schemas";
+import { availabilitySchema, branchCreateSchema, branchInfoSchema,
+  branchUpdateSchema } from "@/lib/schemas";
+import { publish } from "@/server/realtime/events";
 import { copyMenu } from "./menu";
 import { assertAdmin } from "./guards";
 
@@ -21,7 +23,13 @@ export async function listBranches(ctx: TenantContext) {
         address: true,
         isActive: true,
         menu: { select: { id: true, name: true, _count: { select: { branches: true } } } },
-        _count: { select: { tables: true, memberships: true } },
+        _count: {
+          select: {
+            tables: { where: { isActive: true } },
+            memberships: true,
+            checks: { where: { status: { in: ["OPEN", "BILL_REQUESTED"] } } },
+          },
+        },
       },
     }),
   );
@@ -37,6 +45,10 @@ export async function getBranch(ctx: TenantContext, branchId: string) {
         name: true,
         slug: true,
         address: true,
+        phone: true,
+        openingHours: true,
+        wifiName: true,
+        wifiPassword: true,
         isActive: true,
         menu: {
           select: {
@@ -88,6 +100,16 @@ export async function updateBranch(ctx: TenantContext, branchId: string, input: 
       if (res.count === 0) throw new NotFoundError("Şube");
     }, SLUG_TAKEN),
   );
+}
+
+/** QR menüde gösterilen şube bilgileri (telefon, çalışma saatleri, Wi-Fi). */
+export async function updateBranchInfo(ctx: TenantContext, branchId: string, input: z.input<typeof branchInfoSchema>) {
+  assertAdmin(ctx);
+  const data = branchInfoSchema.parse(input);
+  await withTenant(ctx, async (db) => {
+    const res = await db.branch.updateMany({ where: { id: branchId }, data });
+    if (res.count === 0) throw new NotFoundError("Şube");
+  });
 }
 
 export async function setBranchActive(ctx: TenantContext, branchId: string, isActive: boolean) {
@@ -142,10 +164,8 @@ export async function makeBranchMenuOwn(ctx: TenantContext, branchId: string) {
 export async function assignBranchMenu(ctx: TenantContext, branchId: string, menuId: string) {
   assertAdmin(ctx);
   await withTenant(ctx, async (db) => {
-    const [branch, menu] = await Promise.all([
-      db.branch.findUnique({ where: { id: branchId }, select: { menuId: true } }),
-      db.menu.findUnique({ where: { id: menuId }, select: { id: true } }),
-    ]);
+    const branch = await db.branch.findUnique({ where: { id: branchId }, select: { menuId: true } });
+    const menu = await db.menu.findUnique({ where: { id: menuId }, select: { id: true } });
     if (!branch) throw new NotFoundError("Şube");
     if (!menu) throw new NotFoundError("Menü");
     if (branch.menuId === menuId) return;
@@ -243,5 +263,7 @@ export async function setItemAvailability(
         update: { availability: value, updatedById: ctx.userId },
       });
     }
+    // Garson ekranları "tükendi" bilgisini canlı alır
+    await publish(db, { t: "availability.changed", r: ctx.restaurantId, b: branchId });
   });
 }

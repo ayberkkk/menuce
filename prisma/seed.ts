@@ -2,6 +2,8 @@
  * Örnek veri: süper yönetici + "Örnek Kebap" restoranı (yönetici, garsonlar, kasa),
  * aynı menüyü paylaşan 2 şube, ~25 ürün, her şubede 10 masa.
  *
+ * SEED_SAMPLE_DATA=false ise yalnızca süper yönetici oluşturulur (üretim kurulumu).
+ *
  * Sahip rolüyle (DATABASE_URL) çalışır. Zaten seed'lenmişse hiçbir şey yapmaz.
  *   npx prisma db seed
  */
@@ -86,9 +88,21 @@ async function main() {
   const superEmail = normalizeEmail(process.env.SEED_SUPERADMIN_EMAIL ?? "admin@menuce.local");
   const superPassword = process.env.SEED_SUPERADMIN_PASSWORD;
   const staffPassword = process.env.SEED_STAFF_PASSWORD;
-  if (!superPassword || !staffPassword) {
-    throw new Error("SEED_SUPERADMIN_PASSWORD ve SEED_STAFF_PASSWORD tanımlanmalı (.env)");
+  const sample = process.env.SEED_SAMPLE_DATA !== "false";
+  if (!superPassword) throw new Error("SEED_SUPERADMIN_PASSWORD tanımlanmalı (.env)");
+  if (superPassword.length < 10) throw new Error("SEED_SUPERADMIN_PASSWORD en az 10 karakter olmalı");
+
+  if (!sample) {
+    await prisma.user.create({
+      data: { email: superEmail, name: "Platform Yöneticisi", passwordHash: await hashPassword(superPassword), isSuperAdmin: true },
+    });
+    console.log("Seed tamam (örnek veri yok).");
+    console.log(`  Süper yönetici : ${superEmail}`);
+    console.log("  Restoranları /platform ekranından ekleyin.");
+    return;
   }
+
+  if (!staffPassword) throw new Error("Örnek veri için SEED_STAFF_PASSWORD tanımlanmalı (.env)");
   const staffHash = await hashPassword(staffPassword);
 
   await prisma.$transaction(

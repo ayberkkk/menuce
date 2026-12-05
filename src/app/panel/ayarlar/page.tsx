@@ -11,7 +11,7 @@ export default async function SettingsPage() {
   const settings = await getRestaurantSettings(ctx);
   return (
     <>
-      <PageHeader title="Restoran ayarları" description="Ad, logo ve renkler QR menüde kullanılır." />
+      <PageHeader title="Restoran ayarları" description="Restoranın adı ve QR menü adresi." />
       <SettingsForm settings={settings} />
     </>
   );

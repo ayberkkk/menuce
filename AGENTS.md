@@ -22,6 +22,7 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 - Veriye yalnızca `withTenant(ctx, db => …)` ile eriş. `restaurantId` asla istemciden alınmaz.
 - `withSystem` RLS'i atlar; yalnızca `src/server/auth`, `src/server/services/platform`, `src/server/services/public`.
 - Para her yerde kuruş cinsinden `Int`.
+- `withTenant`/`withSystem` içinde `Promise.all` ile paralel sorgu yok: transaction tek bağlantıdır, sorgular sırayla `await` edilir.
 - Yeni kiracı tablosu: `restaurantId` + `(id, restaurantId)` benzersizliği + RLS politikası (migration) + `TENANT_MODELS`'e ekle.
 - Her yeni servis için "B restoranının kullanıcısı çağırırsa" izolasyon testi yaz. `npm test`, `npx tsc --noEmit`, `npx eslint .` temiz kalmalı.
 - Kullanıcı istemeden commit/push yapılmaz.

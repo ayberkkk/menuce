@@ -1,0 +1,30 @@
+# Üretim eki. .env'de COMPOSE_FILE=docker-compose.yml:docker-compose.prod.yml ayarlanınca
+# "docker compose ..." komutları bu dosyayı da otomatik kullanır.
+#  - Veritabanı ve uygulama dışarıya port açmaz; yalnızca Caddy (80/443) açıktır.
+#  - Caddy alan adına HTTPS sertifikasını kendisi alır.
+services:
+  db:
+    ports: !reset []
+
+  app:
+    ports: !reset []
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      DOMAIN: ${DOMAIN:?DOMAIN .env içinde tanımlı olmalı (ör. menu.ornek.com)}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - app
+
+volumes:
+  caddy_data:
+  caddy_config:

@@ -13,14 +13,15 @@ import { ValidationError } from "@/server/errors";
  * İleride S3 vb. için bu modülün arayüzü (saveImage / readImage / deleteImage) korunarak değiştirilebilir.
  */
 
-export type ImageKind = "items" | "logo";
+/** items: ürün ve kategori görselleri (menü kopyalanınca yol paylaşılır), logo, cover: QR menü kapağı */
+export type ImageKind = "items" | "logo" | "cover";
 
 export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
 const ALLOWED_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "image/avif", "image/heic", "image/heif"]);
-const SIZES: Record<ImageKind, number> = { items: 1200, logo: 512 };
+const SIZES: Record<ImageKind, number> = { items: 1200, logo: 512, cover: 1800 };
 
 // r/<restaurantId>/<kind>/<uuid>.webp
-const PATH_PATTERN = /^r\/[a-z0-9]{10,40}\/(items|logo)\/[0-9a-f-]{36}\.webp$/;
+const PATH_PATTERN = /^r\/[a-z0-9]{10,40}\/(items|logo|cover)\/[0-9a-f-]{36}\.webp$/;
 
 function uploadRoot(): string {
   return path.resolve(/*turbopackIgnore: true*/ process.env.UPLOAD_DIR ?? "./data/uploads");

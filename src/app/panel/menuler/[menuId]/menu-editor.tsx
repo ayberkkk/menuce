@@ -1,9 +1,9 @@
 "use client";
 
-import { useOptimistic, useState, useTransition } from "react";
+import { useOptimistic, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Eye, EyeOff, ImageIcon, Pencil, Plus, Trash2 } from "lucide-react";
+import { Eye, EyeOff, ImageIcon, ImagePlus, Loader2, Pencil, Plus, Trash2, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -16,6 +16,7 @@ import { cn } from "@/lib/utils";
 import {
   createCategoryAction,
   deleteCategoryAction,
+  setCategoryImageAction,
   reorderCategoriesAction,
   reorderMenuItemsAction,
   updateCategoryAction,
@@ -127,6 +128,7 @@ function CategoryCard({
           </form>
         ) : (
           <>
+            <CategoryImageButton menuId={menuId} categoryId={category.id} name={category.name} imagePath={category.imagePath} />
             <h2 className="flex-1 truncate text-lg font-semibold">
               {category.name}
               {!category.isVisible && (
@@ -236,5 +238,61 @@ function AddCategory({ menuId }: { menuId: string }) {
         Kategori ekle
       </Button>
     </form>
+  );
+}
+
+/** Kategori görseli: küçük kutuya tıklayınca dosya seçilir; görsel varsa köşedeki × kaldırır. */
+function CategoryImageButton({ menuId, categoryId, name, imagePath }: { menuId: string; categoryId: string; name: string; imagePath: string | null }) {
+  const { pending, run } = useServerAction();
+  const input = useRef<HTMLInputElement>(null);
+  const send = (file: File | null) => {
+    const fd = new FormData();
+    if (file) fd.set("file", file);
+    run(() => setCategoryImageAction(menuId, categoryId, fd), { success: file ? "Kategori görseli yüklendi" : "Kategori görseli kaldırıldı" });
+  };
+  return (
+    <span className="relative shrink-0">
+      <button
+        type="button"
+        onClick={() => input.current?.click()}
+        disabled={pending}
+        aria-label={imagePath ? `${name} kategori görselini değiştir` : `${name} kategorisine görsel ekle`}
+        title={imagePath ? "Kategori görselini değiştir" : "Kategori görseli ekle"}
+        className={cn(
+          "grid size-10 place-items-center overflow-hidden rounded-lg border text-muted-foreground transition-colors hover:border-iris hover:text-iris-foreground",
+          !imagePath && "border-dashed bg-[#f6f7f9]",
+        )}
+      >
+        {pending ? (
+          <Loader2 className="size-4 animate-spin" aria-hidden />
+        ) : imagePath ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={`/api/uploads/${imagePath}`} alt="" className="size-full object-cover" />
+        ) : (
+          <ImagePlus className="size-4" aria-hidden />
+        )}
+      </button>
+      {imagePath && !pending && (
+        <button
+          type="button"
+          onClick={() => send(null)}
+          aria-label={`${name} kategori görselini kaldır`}
+          className="absolute -top-1.5 -right-1.5 grid size-5 place-items-center rounded-full border bg-card text-muted-foreground shadow-sm hover:text-destructive"
+        >
+          <X className="size-3" aria-hidden />
+        </button>
+      )}
+      <input
+        ref={input}
+        type="file"
+        accept="image/jpeg,image/png,image/webp,image/avif,image/heic,image/heif"
+        className="hidden"
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          if (f) send(f);
+          e.target.value = "";
+        }}
+      />
+    </span>
   );
 }

@@ -138,3 +138,25 @@ export async function setMenuItemImageAction(menuId: string, itemId: string, for
     revalidateMenus(ctx.restaurantId, menuId);
   });
 }
+
+/** FormData: file (görsel) — boş gönderilirse kategori görseli kaldırılır. */
+export async function setCategoryImageAction(menuId: string, categoryId: string, formData: FormData) {
+  const ctx = await requireRestaurantAdmin();
+  return runAction(async () => {
+    const file = formData.get("file");
+    let path: string | null = null;
+    if (file instanceof File && file.size > 0) {
+      path = await saveImage(ctx.restaurantId, "items", file);
+    } else if (file !== null && !(file instanceof File)) {
+      throw new ValidationError("Geçersiz dosya");
+    }
+    try {
+      await menu.setCategoryImage(ctx, categoryId, path);
+    } catch (error) {
+      await deleteImage(path);
+      throw error;
+    }
+    revalidateMenus(ctx.restaurantId, menuId);
+    revalidatePath("/panel/gorunum");
+  });
+}

@@ -32,16 +32,41 @@ export interface PublicMenuItem {
   soldOut: boolean;
 }
 
+export interface PublicMenuAppearance {
+  name: string;
+  slug: string;
+  logoPath: string | null;
+  coverPath: string | null;
+  primaryColor: string;
+  accentColor: string;
+  menuTheme: "LIGHT" | "DARK" | "WARM";
+  menuLayout: "LIST" | "CARDS" | "GRID";
+  menuCorners: "ROUND" | "SOFT" | "SQUARE";
+  welcomeText: string | null;
+  instagram: string | null;
+}
+
+export interface PublicBranchInfo {
+  name: string;
+  slug: string;
+  address: string | null;
+  phone: string | null;
+  openingHours: string | null;
+  wifiName: string | null;
+  wifiPassword: string | null;
+}
+
+export interface PublicCategory {
+  id: string;
+  name: string;
+  imagePath: string | null;
+  items: PublicMenuItem[];
+}
+
 export interface PublicMenu {
-  restaurant: {
-    name: string;
-    slug: string;
-    logoPath: string | null;
-    primaryColor: string;
-    accentColor: string;
-  };
-  branch: { name: string; slug: string; address: string | null };
-  categories: { id: string; name: string; items: PublicMenuItem[] }[];
+  restaurant: PublicMenuAppearance;
+  branch: PublicBranchInfo;
+  categories: PublicCategory[];
 }
 
 export interface PublicRestaurant {
@@ -73,9 +98,25 @@ export async function getPublicMenu(ref: PublicBranchRef): Promise<PublicMenu | 
         name: true,
         slug: true,
         address: true,
+        phone: true,
+        openingHours: true,
+        wifiName: true,
+        wifiPassword: true,
         menuId: true,
         restaurant: {
-          select: { name: true, slug: true, logoPath: true, primaryColor: true, accentColor: true },
+          select: {
+            name: true,
+            slug: true,
+            logoPath: true,
+            coverPath: true,
+            primaryColor: true,
+            accentColor: true,
+            menuTheme: true,
+            menuLayout: true,
+            menuCorners: true,
+            welcomeText: true,
+            instagram: true,
+          },
         },
         overrides: { select: { menuItemId: true, availability: true } },
       },
@@ -88,6 +129,7 @@ export async function getPublicMenu(ref: PublicBranchRef): Promise<PublicMenu | 
       select: {
         id: true,
         name: true,
+        imagePath: true,
         items: {
           where: { isVisible: true },
           orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
@@ -107,11 +149,20 @@ export async function getPublicMenu(ref: PublicBranchRef): Promise<PublicMenu | 
     const availability = new Map(branch.overrides.map((o) => [o.menuItemId, o.availability]));
     return {
       restaurant: branch.restaurant,
-      branch: { name: branch.name, slug: branch.slug, address: branch.address },
+      branch: {
+        name: branch.name,
+        slug: branch.slug,
+        address: branch.address,
+        phone: branch.phone,
+        openingHours: branch.openingHours,
+        wifiName: branch.wifiName,
+        wifiPassword: branch.wifiPassword,
+      },
       categories: categories
         .map((c) => ({
           id: c.id,
           name: c.name,
+          imagePath: c.imagePath,
           items: c.items
             .filter((i) => availability.get(i.id) !== "HIDDEN")
             .map((i) => ({ ...i, soldOut: availability.get(i.id) === "SOLD_OUT" })),

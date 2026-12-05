@@ -114,11 +114,9 @@ describe("süper yönetici", () => {
 
 describe("restoran ayarları", () => {
   it("yönetici yalnızca kendi restoranının ayarlarını değiştirir", async () => {
-    await updateRestaurantSettings(adminA, { name: "A Yeni", primaryColor: "#112233", accentColor: "#445566" });
-    expect(await getRestaurantSettings(adminA)).toMatchObject({ name: "A Yeni", primaryColor: "#112233" });
+    await updateRestaurantSettings(adminA, { name: "A Yeni" });
+    expect(await getRestaurantSettings(adminA)).toMatchObject({ name: "A Yeni" });
     expect(await getRestaurantSettings(adminB)).toMatchObject({ name: "B Restoran" });
-    await expect(
-      updateRestaurantSettings(adminA, { name: "X", primaryColor: "kırmızı", accentColor: "#000000" }),
-    ).rejects.toThrow();
+    await expect(updateRestaurantSettings(adminA, { name: "  " })).rejects.toThrow();
   });
 });

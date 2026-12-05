@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { MIN_PASSWORD_LENGTH } from "./password-policy";
 import { SLUG_PATTERN } from "./slug";
+import { instagramHandle } from "./instagram";
 
 /**
  * Giriş doğrulama şemaları. Hem servisler (sunucu) hem formlar (istemci) kullanır.
@@ -100,6 +101,20 @@ export const branchUpdateSchema = z.object({
   slug: slugSchema,
   address: addressSchema,
 });
+const optionalText = (label: string, max: number) =>
+  z.string().trim().max(max, `${label} en fazla ${max} karakter olabilir`).transform((v) => v || null);
+/** QR menüde gösterilen şube bilgileri */
+export const branchInfoSchema = z.object({
+  phone: z
+    .string()
+    .trim()
+    .max(30)
+    .refine((v) => v === "" || /^\+?[0-9 ()-]{7,20}$/.test(v), "Geçerli bir telefon numarası girin")
+    .transform((v) => v || null),
+  openingHours: optionalText("Çalışma saatleri", 200),
+  wifiName: optionalText("Wi-Fi adı", 64),
+  wifiPassword: optionalText("Wi-Fi şifresi", 64),
+});
 export const availabilitySchema = z.enum(["SOLD_OUT", "HIDDEN"]).nullable();
 
 // ── Masa ──
@@ -150,8 +165,27 @@ export const staffUpdateSchema = staffBase.refine(hasSomeRole, {
 // ── Restoran ──
 export const restaurantSettingsSchema = z.object({
   name: name("Restoran adı", 80),
+});
+// QR menü görünümü (restoran geneli)
+export const MENU_THEMES = ["LIGHT", "DARK", "WARM"] as const;
+export const MENU_LAYOUTS = ["LIST", "CARDS", "GRID"] as const;
+export const MENU_CORNERS = ["ROUND", "SOFT", "SQUARE"] as const;
+/** "@kullanici", "instagram.com/kullanici" veya "kullanici" → "kullanici"; boş → null */
+const instagramSchema = z
+  .string()
+  .trim()
+  .max(200)
+  .transform(instagramHandle)
+  .pipe(z.string().regex(/^[A-Za-z0-9._]{0,30}$/, "Geçerli bir Instagram kullanıcı adı girin"))
+  .transform((v) => v || null);
+export const appearanceSchema = z.object({
   primaryColor: hexColor,
   accentColor: hexColor,
+  menuTheme: z.enum(MENU_THEMES),
+  menuLayout: z.enum(MENU_LAYOUTS),
+  menuCorners: z.enum(MENU_CORNERS),
+  welcomeText: z.string().trim().max(300, "Karşılama yazısı en fazla 300 karakter olabilir").transform((v) => v || null),
+  instagram: instagramSchema,
 });
 export const restaurantCreateSchema = z.object({
   name: name("Restoran adı", 80),
@@ -160,8 +194,142 @@ export const restaurantCreateSchema = z.object({
   adminEmail: emailSchema,
   adminPassword: passwordSchema,
 });
+/** Herkese açık kayıt: restoran + ilk yönetici (kısa ad sunucuda türetilir). */
+export const signupSchema = z.object({
+  restaurantName: name("Restoran adı", 80).refine((v) => v.length >= 2, "Restoran adı en az 2 karakter olmalı"),
+  name: name("Ad soyad", 80),
+  email: emailSchema,
+  password: passwordSchema,
+});
 export const adminCreateSchema = z.object({
   name: name("Ad soyad", 80),
   email: emailSchema,
   password: passwordSchema,
 });
+
+// ── Sipariş, hesap ve ödeme (d aşaması) ──
+
+const reason = z.string().trim().min(3, "Açıklama en az 3 karakter olmalı").max(200, "Açıklama en fazla 200 karakter olabilir");
+
+export const orderLineSchema = z.object({
+  menuItemId: id,
+  quantity: z.number().int().min(1, "Adet en az 1 olmalı").max(99, "Adet en fazla 99 olabilir"),
+  note: z
+    .string()
+    .trim()
+    .max(140, "Not en fazla 140 karakter olabilir")
+    .optional()
+    .transform((v) => (v ? v : null)),
+});
+
+export const sendOrderSchema = z.object({
+  branchId: id,
+  tableId: id,
+  clientRequestId: z.uuid("Geçersiz istek kimliği"),
+  items: z.array(orderLineSchema).min(1, "Sepet boş").max(100, "Tek seferde en fazla 100 kalem gönderilebilir"),
+});
+
+export const voidItemSchema = z.object({
+  orderItemId: id,
+  quantity: z.number().int().min(1, "Adet en az 1 olmalı").max(99),
+  reason,
+});
+
+export const discountSchema = z
+  .object({
+    checkId: id,
+    type: z.enum(["PERCENT", "AMOUNT"]),
+    /** PERCENT: baz puan (1000 = %10), AMOUNT: kuruş */
+    value: z.number().int().min(1, "İndirim sıfırdan büyük olmalı"),
+    reason,
+  })
+  .refine((d) => d.type !== "PERCENT" || d.value <= 10_000, { message: "Yüzde en fazla 100 olabilir", path: ["value"] })
+  .refine((d) => d.type !== "AMOUNT" || d.value <= 100_000_000, { message: "Tutar çok büyük", path: ["value"] });
+
+export const paymentSchema = z
+  .object({
+    checkId: id,
+    method: z.enum(["CASH", "CARD"]),
+    amountKurus: kurusSchema.min(1, "Tutar sıfırdan büyük olmalı"),
+    /** Yalnızca nakit: müşterinin verdiği para (para üstü hesabı) */
+    tenderedKurus: kurusSchema.optional(),
+  })
+  .refine((p) => p.method === "CASH" || p.tenderedKurus === undefined, {
+    message: "Verilen para yalnızca nakitte girilir",
+    path: ["tenderedKurus"],
+  })
+  .refine((p) => p.tenderedKurus === undefined || p.tenderedKurus >= p.amountKurus, {
+    message: "Verilen para, ödenen tutardan az olamaz",
+    path: ["tenderedKurus"],
+  });
+
+export const refundSchema = z.object({ paymentId: id, reason });
+export const voidCheckSchema = z.object({ checkId: id, reason });
+
+// ── Raporlar ve denetim kaydı ──
+
+/** Formdan gelen boş değer ("Tüm şubeler") null sayılır. */
+const optionalId = z
+  .union([id, z.literal("")])
+  .nullish()
+  .transform((v) => v || null);
+
+/** "YYYY-MM-DD" — İstanbul takvim günü. */
+export const isoDate = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Tarih YYYY-AA-GG biçiminde olmalı")
+  .refine((s) => {
+    const [y, m, d] = s.split("-").map(Number);
+    const dt = new Date(Date.UTC(y, m - 1, d));
+    return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
+  }, "Geçersiz tarih");
+
+export const MAX_REPORT_DAYS = 366;
+
+const dayNumber = (s: string) => {
+  const [y, m, d] = s.split("-").map(Number);
+  return Date.UTC(y, m - 1, d) / 86_400_000;
+};
+
+/** Tarih aralığı (iki uç dahil) + isteğe bağlı şube. */
+export const reportFilterSchema = z
+  .object({
+    from: isoDate,
+    to: isoDate,
+    branchId: optionalId,
+  })
+  .refine((f) => dayNumber(f.from) <= dayNumber(f.to), { message: "Başlangıç bitişten sonra olamaz", path: ["from"] })
+  .refine((f) => dayNumber(f.to) - dayNumber(f.from) < MAX_REPORT_DAYS, {
+    message: `En fazla ${MAX_REPORT_DAYS} günlük aralık seçilebilir`,
+    path: ["to"],
+  });
+
+export const AUDIT_ACTIONS = [
+  "ORDER_ITEM_VOID",
+  "CHECK_VOID",
+  "DISCOUNT_APPLY",
+  "DISCOUNT_REMOVE",
+  "PAYMENT_REFUND",
+  "PRICE_CHANGE",
+  "MENU_COPY",
+  "STAFF_CREATE",
+  "STAFF_UPDATE",
+  "STAFF_DEACTIVATE",
+  "RESTAURANT_CREATE",
+  "RESTAURANT_STATUS_CHANGE",
+] as const;
+
+export const auditFilterSchema = z
+  .object({
+    from: isoDate,
+    to: isoDate,
+    branchId: optionalId,
+    action: z.union([z.enum(AUDIT_ACTIONS), z.literal("")]).nullish().transform((v) => v || null),
+    /** Sayfalama: önceki sayfanın son kaydının kimliği. */
+    cursor: optionalId,
+  })
+  .refine((f) => dayNumber(f.from) <= dayNumber(f.to), { message: "Başlangıç bitişten sonra olamaz", path: ["from"] })
+  .refine((f) => dayNumber(f.to) - dayNumber(f.from) < MAX_REPORT_DAYS, {
+    message: `En fazla ${MAX_REPORT_DAYS} günlük aralık seçilebilir`,
+    path: ["to"],
+  });

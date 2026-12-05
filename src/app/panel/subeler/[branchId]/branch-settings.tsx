@@ -3,10 +3,10 @@
 import Link from "next/link";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { ConfirmAction } from "@/components/app/confirm-action";
+import { Panel, StatusBadge } from "@/components/app/page-header";
 import { Field } from "@/components/app/field";
 import { NativeSelect } from "@/components/app/native-select";
 import { useServerAction } from "@/hooks/use-server-action";
@@ -15,7 +15,9 @@ import {
   makeBranchMenuOwnAction,
   setBranchActiveAction,
   updateBranchAction,
+  updateBranchInfoAction,
 } from "@/features/branch/actions";
+import { Textarea } from "@/components/ui/textarea";
 
 interface Props {
   branch: {
@@ -24,6 +26,7 @@ interface Props {
     slug: string;
     address: string | null;
     isActive: boolean;
+    info: { phone: string; openingHours: string; wifiName: string; wifiPassword: string };
     menu: { id: string; name: string };
     sharedWith: string[];
   };
@@ -41,39 +44,39 @@ export function BranchSettings({ branch, menus, qr }: Props) {
   const shared = branch.sharedWith.length > 0;
 
   return (
-    <div className="flex flex-col gap-6">
-      {qr}
-      <Card>
-        <CardHeader>
-          <CardTitle>Menü</CardTitle>
-          <CardDescription>
-            Bu şube <strong className="text-foreground">{branch.menu.name}</strong> menüsünü kullanıyor
-            {shared ? `; menü ${branch.sharedWith.join(", ")} ile paylaşılıyor.` : "; menü yalnızca bu şubeye ait."}
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-4">
-          <div className="flex flex-wrap gap-2">
-            <Button variant="outline" size="lg" nativeButton={false} render={<Link href={`/panel/menuler/${branch.menu.id}`} />}>
-              Menüyü düzenle
-            </Button>
-            {shared && (
-              <ConfirmAction
-                title="Bu şubeye özel menü oluşturulsun mu?"
-                description={`"${branch.menu.name}" menüsü kopyalanır ve ${branch.name} şubesi yeni kopyaya bağlanır. Bundan sonra bu şubenin menüsündeki değişiklikler diğer şubelere yansımaz. Şubenin "tükendi/gizli" durumları korunur.`}
-                confirmLabel="Özel menü oluştur"
-                pending={pending}
-                onConfirm={() =>
-                  run(() => makeBranchMenuOwnAction(branch.id), { success: "Şubeye özel menü oluşturuldu" })
-                }
-                trigger={(open) => (
-                  <Button size="lg" onClick={open}>
-                    Bu şubeye özel yap
-                  </Button>
-                )}
-              />
-            )}
+    <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
+      <div className="flex min-w-0 flex-col gap-4">
+        {qr}
+        <Panel
+          title="Menü"
+          description={shared ? `${branch.sharedWith.join(", ")} ile ortak kullanılıyor` : "Yalnızca bu şubeye ait"}
+          actions={<StatusBadge tone={shared ? "info" : "neutral"}>{shared ? "Ortak menü" : "Şubeye özel"}</StatusBadge>}
+          bodyClassName="flex flex-col gap-4 p-[18px]"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-[8px] bg-[#fafbfc] px-3.5 py-3">
+            <div className="min-w-0">
+              <span className="block text-[11px] text-muted-foreground">Kullanılan menü</span>
+              <strong className="block truncate font-heading text-[15px] font-bold">{branch.menu.name}</strong>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button variant="outline" nativeButton={false} render={<Link href={`/panel/menuler/${branch.menu.id}`} />}>
+                Menüyü düzenle
+              </Button>
+              {shared && (
+                <ConfirmAction
+                  title="Bu şubeye özel menü oluşturulsun mu?"
+                  description={`"${branch.menu.name}" menüsü kopyalanır ve ${branch.name} şubesi yeni kopyaya bağlanır. Bundan sonra bu şubenin menüsündeki değişiklikler diğer şubelere yansımaz. Şubenin "tükendi/gizli" durumları korunur.`}
+                  confirmLabel="Özel menü oluştur"
+                  pending={pending}
+                  onConfirm={() =>
+                    run(() => makeBranchMenuOwnAction(branch.id), { success: "Şubeye özel menü oluşturuldu" })
+                  }
+                  trigger={(open) => <Button onClick={open}>Bu şubeye özel yap</Button>}
+                />
+              )}
+            </div>
           </div>
-          <div className="flex flex-wrap items-end gap-2 border-t pt-4">
+          <div className="flex flex-wrap items-end gap-2">
             <Field label="Başka bir menüye bağla" htmlFor="other-menu" className="min-w-56 flex-1">
               <NativeSelect id="other-menu" value={otherMenu} onChange={(e) => setOtherMenu(e.target.value)}>
                 {menus.map((m) => (
@@ -96,16 +99,13 @@ export function BranchSettings({ branch, menus, qr }: Props) {
               )}
             />
           </div>
-        </CardContent>
-      </Card>
+        </Panel>
+      </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Şube bilgileri</CardTitle>
-        </CardHeader>
-        <CardContent>
+      <div className="flex min-w-0 flex-col gap-4">
+        <Panel title="Şube bilgileri" bodyClassName="p-[18px]">
           <form
-            className="grid gap-4 sm:grid-cols-2"
+            className="grid gap-4"
             onSubmit={(e) => {
               e.preventDefault();
               setErrors({});
@@ -119,33 +119,37 @@ export function BranchSettings({ branch, menus, qr }: Props) {
               <Input id="b-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={80} required />
             </Field>
             <Field
-              label="Kısa ad"
+              label="Kısa ad (QR adresinde)"
               htmlFor="b-slug"
               error={errors.slug}
               hint="Değiştirirseniz basılı QR kodlar eski adrese gider!"
             >
-              <Input id="b-slug" value={slug} onChange={(e) => setSlug(e.target.value)} maxLength={60} required />
+              <Input id="b-slug" value={slug} onChange={(e) => setSlug(e.target.value)} maxLength={60} required className="font-mono" />
             </Field>
-            <Field label="Adres" htmlFor="b-address" error={errors.address} className="sm:col-span-2">
+            <Field label="Adres" htmlFor="b-address" error={errors.address}>
               <Input id="b-address" value={address} onChange={(e) => setAddress(e.target.value)} maxLength={300} />
             </Field>
-            <div className="sm:col-span-2">
+            <div>
               <Button type="submit" size="lg" disabled={pending}>
                 Kaydet
               </Button>
             </div>
           </form>
-        </CardContent>
-      </Card>
+        </Panel>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Durum</CardTitle>
-          <CardDescription>Pasif şubenin personeli şube ekranlarına giremez ve QR menüsü gösterilmez.</CardDescription>
-        </CardHeader>
-        <CardContent>
+        <BranchInfoPanel branchId={branch.id} initial={branch.info} />
+
+        <Panel title="Durum" bodyClassName="p-[18px]">
           <label className="flex items-center justify-between gap-3">
-            <span className="font-medium">{branch.isActive ? "Şube aktif" : "Şube pasif"}</span>
+            <span className="min-w-0">
+              <span className="flex items-center gap-2 text-[13px] font-semibold">
+                {branch.isActive ? "Şube aktif" : "Şube pasif"}
+                <StatusBadge tone={branch.isActive ? "ok" : "neutral"}>{branch.isActive ? "Açık" : "Kapalı"}</StatusBadge>
+              </span>
+              <span className="mt-1 block text-[11px] text-muted-foreground">
+                Pasif şubenin personeli şube ekranlarına giremez ve QR menüsü gösterilmez.
+              </span>
+            </span>
             <Switch
               checked={branch.isActive}
               disabled={pending}
@@ -154,9 +158,58 @@ export function BranchSettings({ branch, menus, qr }: Props) {
               }
             />
           </label>
-        </CardContent>
-      </Card>
-
+        </Panel>
+      </div>
     </div>
+  );
+}
+
+/** QR menüde, menünün üstündeki bilgi kartında gösterilir. Boş bırakılan satır görünmez. */
+function BranchInfoPanel({ branchId, initial }: { branchId: string; initial: Props["branch"]["info"] }) {
+  const { pending, run } = useServerAction();
+  const [info, setInfo] = useState(initial);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const set = (k: keyof typeof info) => (e: { target: { value: string } }) => setInfo((i) => ({ ...i, [k]: e.target.value }));
+  return (
+    <Panel title="QR menüde görünen bilgiler" description="Boş bırakılan alan menüde gösterilmez" bodyClassName="p-[18px]">
+      <form
+        className="grid gap-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          setErrors({});
+          run(() => updateBranchInfoAction(branchId, info), {
+            success: "Kaydedildi",
+            onError: (r) => setErrors(r.fieldErrors ?? {}),
+          });
+        }}
+      >
+        <Field label="Çalışma saatleri" htmlFor="b-hours" error={errors.openingHours} hint="Her satır menüde ayrı satır olarak görünür.">
+          <Textarea
+            id="b-hours"
+            value={info.openingHours}
+            onChange={set("openingHours")}
+            maxLength={200}
+            rows={2}
+            placeholder={"Hafta içi 10:00–23:00\nHafta sonu 09:00–00:00"}
+          />
+        </Field>
+        <Field label="Telefon" htmlFor="b-phone" error={errors.phone}>
+          <Input id="b-phone" type="tel" inputMode="tel" value={info.phone} onChange={set("phone")} maxLength={30} placeholder="0212 555 00 00" />
+        </Field>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Wi-Fi adı" htmlFor="b-wifi" error={errors.wifiName}>
+            <Input id="b-wifi" value={info.wifiName} onChange={set("wifiName")} maxLength={64} autoComplete="off" />
+          </Field>
+          <Field label="Wi-Fi şifresi" htmlFor="b-wifipw" error={errors.wifiPassword} hint="Misafirler menüden kopyalayabilir.">
+            <Input id="b-wifipw" value={info.wifiPassword} onChange={set("wifiPassword")} maxLength={64} autoComplete="off" spellCheck={false} />
+          </Field>
+        </div>
+        <div>
+          <Button type="submit" size="lg" disabled={pending}>
+            Kaydet
+          </Button>
+        </div>
+      </form>
+    </Panel>
   );
 }

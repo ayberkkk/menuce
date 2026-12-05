@@ -43,6 +43,36 @@
 - PDF `pdf-lib` ile üretilir; Türkçe karakterler için Geist yazı tipi gömülür (`assets/fonts`, OFL). QR, PDF'e vektör olarak çizilir. Hata düzeltme seviyesi M.
 - QR'daki adresin kökü `PUBLIC_BASE_URL` (yoksa `AUTH_URL`).
 
+### Uygulama sırasında netleşenler (d aşaması)
+- Masa başına en fazla bir açık hesap (OPEN / BILL_REQUESTED). İlk sipariş hesabı açar; eşzamanlı gönderimler `SELECT … FOR UPDATE` + benzersizlik ile tek hesapta birleşir.
+- Sipariş gönderimi idempotent: istemci sepetle birlikte bir `clientRequestId` (UUID) saklar; ağ hatasında aynı kimlikle tekrar gönderilir, sunucu ikinci kez yazmaz (`Order.@@unique([restaurantId, clientRequestId])`).
+- Sipariş kalemleri ad ve fiyatın kopyasını tutar; menü fiyatı sonradan değişse de hesap değişmez.
+- "Hesap istendi" sonrası yeni sipariş gelirse hesap yeniden OPEN olur.
+- Toplamlar her değişiklikte yeniden hesaplanır: ara toplam = Σ birim × (adet − iptal); indirimler sırayla (yüzde, o anki ara toplam üzerinden), toplamı sıfırın altına düşürmez. Ödenen = iade edilmemiş ödemeler.
+- Ödeme kalan tutarı aşamaz; fazlası yalnızca nakitte "verilen para → para üstü" olarak kaydedilir.
+- Kapatma: ödenen = toplam ve ara toplam > 0. Tüm kalemleri iptal edilmiş hesap kapatılmaz, iptal edilir. %100 indirimli (ikram) hesap ödemesiz kapanabilir.
+- İptal / indirim / iade: yönetici her zaman, kasiyer yalnızca `canVoidAndDiscount` ile. Ödenen tutarı yeni toplamın üstüne çıkaracak iptal/indirim reddedilir (önce iade). Hepsi gerekçeli ve AuditLog'a yazılır. İade kapanmış hesapta da yapılabilir; hesap kapalı kalır.
+- Canlı olaylar: `pg_notify('menuce_events', {t,r,b,c})` aynı transaction içinde → yalnızca commit edilen değişiklik yayılır. Süreç başına tek LISTEN bağlantısı; SSE `/api/sube/{id}/olaylar`. İstemci olayda `router.refresh()` yapar, yeniden bağlanınca tam yenileme. Veri SSE'den değil sunucu bileşeninden gelir (olay yalnızca "yenile" sinyalidir).
+- Kasa uyarısı: yeni sipariş / hesap isteğinde kart 10 sn vurgulanır, Web Audio ile ses (ilk dokunuştan sonra; açılıp kapatılabilir).
+- Transaction içinde `Promise.all` kullanılmaz (tek bağlantı). Prisma'nın kendi iç içe sorgularından gelen pg@9 kullanımdan kaldırma uyarısı upstream konusu.
+
+### Uygulama sırasında netleşenler (tasarım)
+- Yönetim ve platform panelleri cross-brow yönetim dilini kullanır: sabit koyu yan menü (gruplu, mono etiketli), yapışkan üst çubuk, Manrope başlık / DM Sans gövde / DM Mono etiket, açık gri zemin + beyaz kartlar, mor vurgu (`iris`). Ortak bileşenler: `AdminShell`, `PageHeader`, `StatTile`, `Panel`, `StatusBadge`, `MonoLabel`.
+- QR menü mobil öncelikli: restoran renginde başlık bandı, yapışkan kategori çubuğu + arama, ürün adı 17 px / açıklama 14 px, sağda sabit boyutlu fotoğraf, ürüne dokununca alttan açılan ayrıntı paneli (büyük fotoğraf, alerjen). Restoran renkleri `:root` değişkenleri olarak yazılır (`--brand`, `--brand-accent`).
+
+### Uygulama sırasında netleşenler (e aşaması)
+- Rapor dönemi hesabın **kapanış** anına göre, İstanbul takvim günleri, iki uç dahil; en fazla 366 gün. 62 güne kadar günlük, üstü aylık seri.
+- Ciro = kapanan hesapların `paidKurus` toplamı (iade edilince düşer). Ürün / personel / saat kırılımları brüt satıştır (indirim hesaba uygulandığı için kaleme dağıtılmaz); ekranda böyle etiketlenir.
+- Saatlik yoğunluk siparişin verildiği saate göre. Personel kırılımı siparişi gönderen kişiye göre.
+- Toplamalar SQL'de; zaman sütunları saat dilimsiz `timestamp` (UTC) olduğu için `(t AT TIME ZONE 'UTC') AT TIME ZONE 'Europe/Istanbul'` kullanılır (tek adım ters çevirir; testle sabitlendi).
+- CSV: UTF-8 BOM, `;` ayırıcı, ondalık virgül (Türkçe Excel doğrudan açar); `=`, `+`, `-`, `@` ile başlayan metin hücreleri `'` ile etkisizleştirilir.
+- Denetim kaydı: en yeniden eskiye, 50'lik imleçli sayfalama; tarih / işlem / şube filtresi; her kayıt okunur özet + ham önce/sonra.
+
+### Uygulama sırasında netleşenler (f aşaması)
+- Üretim: `docker-compose.prod.yml` eki + Caddy (otomatik HTTPS). Veritabanı ve uygulama dışarıya port açmaz. `.env`'de `COMPOSE_FILE` ile ek her komutta otomatik kullanılır.
+- Yedek: `scripts/backup.sh` (pg_dump özel biçim + görseller tar.gz, doğrulama, saklama süresi), `scripts/restore.sh` (onaylı, tek işlemde, isteğe bağlı başka veritabanına). Yerel ortamda yedek → ayrı veritabanına geri yükleme denendi: satır sayıları, RLS politikaları ve `menuce_app` yetkileri birebir geldi; uygulama rolü kiracı seçmeden 0 satır görüyor.
+- Seed: `SEED_SAMPLE_DATA=false` ile yalnızca süper yönetici (üretim).
+
 ## 1. Klasör yapısı
 
 ```
@@ -544,12 +574,14 @@ NOTIFY transaction içinde yapıldığı için birden fazla app replikası olsa 
 
 ## 6. Aşamalar (her aşama sonunda çalışır halde, testler yeşil)
 
-a) Docker + Postgres + Prisma şeması + RLS migration + seed + auth + rol yetkileri + izolasyon testleri
-b) Süper yönetici + restoran yöneticisi: şube, menü, menü paylaşma/kopyalama, personel, masa
-c) Herkese açık QR menü + QR indirme (PNG/PDF)
-d) Garson ekranı → kasa ekranı (SSE) + ödeme + hesap kapatma
-e) Raporlar + CSV + AuditLog ekranı
-f) README: kurulum, deploy, yedekleme (`pg_dump` cron örneği + geri yükleme)
+a) Docker + Postgres + Prisma şeması + RLS migration + seed + auth + rol yetkileri + izolasyon testleri ✅
+b) Süper yönetici + restoran yöneticisi: şube, menü, menü paylaşma/kopyalama, personel, masa ✅
+c) Herkese açık QR menü + QR indirme (PNG/PDF) ✅
+d) Garson ekranı → kasa ekranı (SSE) + ödeme + hesap kapatma ✅
+e) Raporlar + CSV + AuditLog ekranı ✅
+f) README: kurulum, deploy, yedekleme (`pg_dump` cron örneği + geri yükleme) ✅
+g) Ek: tanıtım sayfası (`/`), yeni giriş ekranı, `/kayit` ile anında restoran hesabı (e-posta doğrulaması yok, IP başına saatte 5 kayıt) ✅
+h) Ek: QR menü görünümü sayfası (kapak, tema, düzen, köşe, karşılama, Instagram, kategori görselleri; şube başına saat/telefon/Wi-Fi) ✅
 
 Seed: süper yönetici, "Örnek Kebap" restoranı (yönetici + 2 garson + 1 kasa), 2 şube
 (ikisi de aynı menüyü paylaşır), ~6 kategori / ~25 ürün, her şubede 10 masa.

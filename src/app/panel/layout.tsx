@@ -1,31 +1,40 @@
-import { AppHeader } from "@/components/app/app-header";
-import { MobileNav, SideNav, type NavItem } from "@/components/app/side-nav";
+import { AdminShell, type AdminNavGroup } from "@/components/app/admin-shell";
 import { requireRestaurantAdmin } from "@/server/auth/session";
+import { getRestaurantSettings } from "@/server/services/restaurant";
 
-const NAV: NavItem[] = [
-  { href: "/panel", label: "Genel bakış", exact: true },
-  { href: "/panel/menuler", label: "Menüler" },
-  { href: "/panel/subeler", label: "Şubeler ve masalar" },
-  { href: "/panel/personel", label: "Personel" },
-  { href: "/panel/ayarlar", label: "Restoran ayarları" },
+const NAV: AdminNavGroup[] = [
+  { label: "GENEL", items: [{ href: "/panel", label: "Genel bakış", icon: "dashboard", exact: true }] },
+  {
+    label: "İŞLETME",
+    items: [
+      { href: "/panel/menuler", label: "Menüler", icon: "menu" },
+      { href: "/panel/gorunum", label: "QR menü görünümü", icon: "palette" },
+      { href: "/panel/subeler", label: "Şubeler ve masalar", icon: "branch" },
+      { href: "/panel/personel", label: "Personel", icon: "staff" },
+    ],
+  },
+  {
+    label: "ANALİZ",
+    items: [
+      { href: "/panel/raporlar", label: "Raporlar", icon: "chart" },
+      { href: "/panel/denetim", label: "Denetim kaydı", icon: "audit" },
+    ],
+  },
+  { label: "SİSTEM", items: [{ href: "/panel/ayarlar", label: "Restoran ayarları", icon: "settings" }] },
 ];
 
 export default async function PanelLayout({ children }: LayoutProps<"/panel">) {
   const ctx = await requireRestaurantAdmin();
+  const restaurant = await getRestaurantSettings(ctx);
   return (
-    <div className="flex min-h-svh flex-col">
-      <AppHeader
-        title="Yönetim paneli"
-        subtitle={ctx.restaurantName}
-        userName={ctx.name}
-        leading={<MobileNav items={NAV} title={ctx.restaurantName} />}
-      />
-      <div className="flex flex-1">
-        <SideNav items={NAV} />
-        <main className="min-w-0 flex-1 p-4 md:p-8">
-          <div className="mx-auto max-w-5xl">{children}</div>
-        </main>
-      </div>
-    </div>
+    <AdminShell
+      product="YÖNETİM"
+      title={ctx.restaurantName}
+      groups={NAV}
+      user={{ name: ctx.name, email: ctx.email }}
+      externalLink={{ href: `/m/${restaurant.slug}`, label: "QR menüyü aç" }}
+    >
+      {children}
+    </AdminShell>
   );
 }

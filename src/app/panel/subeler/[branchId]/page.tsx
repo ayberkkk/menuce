@@ -27,6 +27,12 @@ export default async function BranchPage({ params }: PageProps<"/panel/subeler/[
         slug: branch.slug,
         address: branch.address,
         isActive: branch.isActive,
+        info: {
+          phone: branch.phone ?? "",
+          openingHours: branch.openingHours ?? "",
+          wifiName: branch.wifiName ?? "",
+          wifiPassword: branch.wifiPassword ?? "",
+        },
         menu: { id: branch.menu.id, name: branch.menu.name },
         sharedWith: branch.menuSharedWith.map((b) => b.name),
       }}

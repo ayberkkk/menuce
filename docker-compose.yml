@@ -34,6 +34,7 @@ services:
       SEED_SUPERADMIN_EMAIL: ${SEED_SUPERADMIN_EMAIL:-admin@menuce.local}
       SEED_SUPERADMIN_PASSWORD: ${SEED_SUPERADMIN_PASSWORD:-}
       SEED_STAFF_PASSWORD: ${SEED_STAFF_PASSWORD:-}
+      SEED_SAMPLE_DATA: ${SEED_SAMPLE_DATA:-true}
     depends_on:
       db:
         condition: service_healthy

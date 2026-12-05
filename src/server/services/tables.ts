@@ -116,7 +116,9 @@ export async function reorderTables(ctx: TenantContext, input: z.input<typeof re
     if (ids.size !== orderedIds.length || orderedIds.some((id) => !ids.has(id))) {
       throw new ConflictError("Sıralama güncel değil. Sayfayı yenileyip tekrar deneyin.");
     }
-    await Promise.all(orderedIds.map((id, i) => db.table.updateMany({ where: { id }, data: { sortOrder: i } })));
+    for (const [i, id] of orderedIds.entries()) {
+      await db.table.updateMany({ where: { id }, data: { sortOrder: i } });
+    }
   });
 }
 

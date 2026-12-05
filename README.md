@@ -30,6 +30,8 @@ Seed hesapları (şifreler `.env` içindeki `SEED_*_PASSWORD`):
 | `kasa1@ornekkebap.local` | Kasa, Kadıköy (iptal/indirim yetkili) |
 | `garsonkasa@ornekkebap.local` | Garson + kasa, Beşiktaş |
 
+> Geliştirmede uygulamayı `http://localhost:3000` adresinden açın. Next.js 16 geliştirme modunda `127.0.0.1` adresinde istemci kodunu çalıştırmaz; sayfalar görünür ama düğmeler çalışmaz (gerekirse `next.config.ts` içinde `allowedDevOrigins`).
+
 ## Testler
 
 `.env.test` dosyasında `DATABASE_URL`, `APP_DATABASE_URL` ve `AUTH_SECRET` olmalı.
@@ -74,6 +76,38 @@ Kurallar:
 - Menü sayfası önbellekten sunulur. Menü, stok, şube veya restoran ayarı değişince ilgili
   restoranın önbelleği hemen geçersiz kılınır (`src/server/public/`).
 
+### QR menü görünümü
+
+Panel → **QR menü görünümü** (`/panel/gorunum`) sayfasında, sağdaki canlı önizlemeyle:
+
+- Logo, kapak görseli, ana ve vurgu rengi
+- Tema (açık / koyu / sıcak), ürün düzeni (liste / büyük kart / ızgara), köşeler
+- Karşılama yazısı ve Instagram kullanıcı adı
+- Kategori görselleri (menü düzenleyicide kategori başlığındaki kutudan da eklenir)
+
+Bu ayarlar restoran genelindedir. Çalışma saatleri, telefon ve Wi-Fi şube ayarlarındaki "QR menüde görünen bilgiler" bölümünden şube bazında girilir; boş bırakılan satır menüde görünmez.
+
+## Garson ve kasa
+
+- Garson: `/sube/{şubeId}/garson` → masa planı → masaya dokun → ürünleri sepete ekle → **Kasaya gönder**. Sepet tarayıcıda masa bazında saklanır; bağlantı koparsa aynı istek kimliğiyle tekrar gönderilir, sipariş iki kez yazılmaz. "Stok durumu" ekranından ürün tükendi yapılabilir.
+- Kasa: `/sube/{şubeId}/kasa` → açık hesaplar canlı güncellenir (hesap isteyen masalar başta, yeni siparişte vurgu + isteğe bağlı ses). Hesap ekranında parçalı nakit/kart ödeme, para üstü, kalem iptali, indirim, iade, kapatma.
+- İptal / indirim / iade yalnızca yöneticide ya da personel ekranında "İptal ve indirim yapabilir" işaretli kasiyerde görünür; hepsi gerekçeyle denetim kaydına yazılır.
+- Canlı güncelleme Postgres `LISTEN/NOTIFY` + SSE ile çalışır; Redis gerekmez. Birden çok uygulama kopyası çalıştırılırsa da çalışır (her kopya kendi LISTEN bağlantısını açar). Ters vekil (nginx vb.) arkasında `/api/sube/*/olaylar` için yanıt tamponlamayı kapatın (`X-Accel-Buffering: no` başlığı uygulama tarafından gönderilir).
+
+## Raporlar ve denetim kaydı
+
+- `/panel/raporlar`: tarih aralığı (hazır aralıklar: bugün, dün, son 7/30 gün, bu ay, geçen ay) ve şube filtresi. Ciro, ödeme yöntemleri, saatlik yoğunluk, en çok satanlar, personel bazında satış, iptal/indirim/iade listesi. Her tablonun yanında **CSV** düğmesi (Türkçe Excel'de doğrudan açılır).
+- Ciro, kapanan hesapların iade edilmemiş ödemeleridir; gün sınırı İstanbul saatidir.
+- `/panel/denetim`: iptal, indirim, iade, fiyat değişikliği, menü kopyalama ve personel işlemleri; kim, ne zaman, hangi gerekçeyle. Kayıtlar uygulamadan değiştirilemez.
+
+## Tanıtım sayfası, giriş ve kayıt
+
+- `/` oturum yoksa tanıtım sayfasını gösterir; oturum açıksa kullanıcıyı kendi ekranına yönlendirir.
+- `/giris` ve `/kayit` aynı bölünmüş ekranı kullanır (`src/components/site`). Stiller `site.css` içinde, yalnızca açık tema.
+- `/kayit` anında hesap açar: restoran + boş "Ana Menü" + `RESTAURANT_ADMIN` kullanıcı tek transaction'da oluşur (`src/server/services/public/signup.ts`), ardından oturum açılır ve `/panel`'e gidilir.
+  Kısa ad (slug) restoran adından türetilir, çakışırsa `-2`, `-3` eklenir. Aynı IP'den saatte en fazla 5 kayıt; bot tuzağı alanı var.
+  E-posta doğrulaması yok; hız sınırı bellekte tutulur (tek sunucu varsayımı).
+
 ## Docker ile çalıştırma
 
 ```bash
@@ -85,3 +119,113 @@ Veritabanı rolleri:
 - `POSTGRES_USER` (sahip): migration ve seed.
 - `menuce_app` (`APP_DB_PASSWORD`): uygulamanın çalışma anı rolü, RLS'e tabi.
   Postgres konteyneri ilk açılışta oluşturur: `docker/postgres/01-roles.sh`.
+
+## Sunucuya kurulum (üretim)
+
+Tek sunucuda Docker Compose ile çalışır: Postgres, Menüce ve önünde otomatik HTTPS alan Caddy.
+
+**Gerekenler**
+- Linux sunucu (ör. Ubuntu 24.04), en az 2 GB RAM, 20 GB disk.
+- Docker Engine ve Docker Compose v2.24 veya üstü (`docker compose version`).
+- Alan adı: `menu.ornek.com` için sunucunun IP'sini gösteren bir A kaydı.
+- Sunucuda 80 ve 443 portları açık (Let's Encrypt doğrulaması 80'i kullanır).
+
+**1. Kodu alın ve ayarları yazın**
+
+```bash
+git clone <depo-adresi> menuce && cd menuce
+cp .env.example .env
+chmod 600 .env
+```
+
+`.env` içinde şunları değiştirin (rastgele değer üretmek için `openssl rand -base64 32`):
+
+| Değişken | Üretimde |
+|---|---|
+| `COMPOSE_FILE` | `docker-compose.yml:docker-compose.prod.yml` (her `docker compose` komutu üretim ekini kullanır) |
+| `DOMAIN` | `menu.ornek.com` |
+| `AUTH_URL`, `PUBLIC_BASE_URL` | `https://menu.ornek.com` (QR kodlara bu adres yazılır) |
+| `POSTGRES_PASSWORD`, `APP_DB_PASSWORD` | iki ayrı, uzun rastgele değer |
+| `AUTH_SECRET` | uzun rastgele değer |
+| `CREATE_TEST_DB` | `false` |
+| `SEED_SAMPLE_DATA` | `false` (örnek restoran eklenmez) |
+| `SEED_SUPERADMIN_EMAIL`, `SEED_SUPERADMIN_PASSWORD` | sizin e-postanız ve güçlü bir şifre |
+
+`DATABASE_URL` ve `APP_DATABASE_URL` yalnızca yerel geliştirme içindir; Docker'da kullanılmaz.
+
+**2. Başlatın**
+
+```bash
+docker compose up -d --build                         # db → migrate → app → caddy
+docker compose run --rm migrate npx prisma db seed   # yalnızca ilk kurulumda: süper yönetici
+```
+
+`https://menu.ornek.com/giris` adresinden süper yöneticiyle girin, `/platform` ekranından restoranları ekleyin.
+Seed bittikten sonra `.env`'deki `SEED_SUPERADMIN_PASSWORD` satırını silebilirsiniz (şifre veritabanında özetlenmiş hâliyle durur).
+
+Üretim ekinde (`docker-compose.prod.yml`) veritabanı ve uygulama dışarıya port açmaz; yalnızca Caddy 80/443'ü dinler.
+Caddy sertifikayı kendisi alır ve yeniler (`deploy/Caddyfile`). Garson/kasa ekranlarının canlı bağlantısı (SSE) Caddy üzerinden tamponlanmadan geçer.
+Başka bir ters vekil (nginx vb.) kullanacaksanız `/api/sube/*/olaylar` için tamponlamayı kapatın (`proxy_buffering off;`) ve zaman aşımını uzun tutun.
+
+**Güncelleme**
+
+```bash
+scripts/backup.sh          # önce yedek
+git pull
+docker compose up -d --build   # yeni migration'lar "migrate" serviste otomatik uygulanır
+```
+
+**Günlükler ve durum**
+
+```bash
+docker compose ps
+docker compose logs -f app
+docker compose logs caddy      # sertifika sorunları burada görünür
+```
+
+## Yedekleme ve geri yükleme
+
+`scripts/backup.sh` iki dosya üretir:
+- `menuce-db-<tarih>.dump`: veritabanının tamamı (`pg_dump`, sıkıştırılmış özel biçim). Kiracı izolasyonu (RLS politikaları) ve `menuce_app` yetkileri de içindedir.
+- `menuce-uploads-<tarih>.tar.gz`: yüklenen logo ve ürün görselleri.
+
+Döküm doğrulanmadan dosya adını almaz; yarım kalan yedek `.part` uzantısıyla kalır. `BACKUP_KEEP_DAYS` (varsayılan 14) günden eski yedekler silinir.
+Yedeklerde müşteri ve personel verisi vardır: dosyalar yalnızca sahibinin okuyabileceği izinle yazılır.
+
+**Her gece otomatik yedek (cron)**
+
+```bash
+crontab -e
+```
+
+```cron
+# Her gece 04:00'te yedek al, 30 gün sakla
+0 4 * * * cd /srv/menuce && BACKUP_DIR=/srv/menuce-yedek BACKUP_KEEP_DAYS=30 scripts/backup.sh >> /var/log/menuce-yedek.log 2>&1
+```
+
+Yedekleri sunucunun dışına da kopyalayın (sunucu giderse yedek de gider). Örneğin her gece başka bir makineye:
+
+```cron
+30 4 * * * rsync -a --delete /srv/menuce-yedek/ yedek@baska-sunucu:/yedek/menuce/
+```
+
+**Geri yükleme**
+
+```bash
+scripts/restore.sh /srv/menuce-yedek/menuce-db-20261205-040000.dump /srv/menuce-yedek/menuce-uploads-20261205-040000.tar.gz
+```
+
+Betik onay ister, uygulamayı durdurur, veritabanını yedekteki hâline getirir (tek işlemde; hata olursa hiçbir şey değişmez), görselleri geri koyar ve uygulamayı başlatır.
+
+- **Yeni sunucuya taşıma:** yeni sunucuda kurulumun 1. adımını yapın (aynı `POSTGRES_USER`, `POSTGRES_DB` ve `APP_DB_PASSWORD` ile), `docker compose up -d --build` çalıştırın, seed çalıştırmadan geri yükleyin.
+- **Yedeği denemek** (canlı veriye dokunmadan):
+
+  ```bash
+  docker compose exec db sh -c 'createdb -U "$POSTGRES_USER" menuce_deneme'
+  RESTORE_DB=menuce_deneme scripts/restore.sh /srv/menuce-yedek/menuce-db-....dump
+  docker compose exec db sh -c 'psql -U "$POSTGRES_USER" -d menuce_deneme -c "select count(*) from \"Check\""'
+  docker compose exec db sh -c 'dropdb -U "$POSTGRES_USER" menuce_deneme'
+  ```
+
+Ayda bir yedeği bu şekilde denemek, yedeğin gerçekten işe yaradığını bilmenin tek yoludur.
+

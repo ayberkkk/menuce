@@ -31,6 +31,14 @@ export async function updateBranchAction(branchId: string, input: Parameters<typ
   });
 }
 
+export async function updateBranchInfoAction(branchId: string, input: Parameters<typeof branch.updateBranchInfo>[2]) {
+  const ctx = await requireRestaurantAdmin();
+  return runAction(async () => {
+    await branch.updateBranchInfo(ctx, branchId, input);
+    revalidateBranches(ctx.restaurantId, branchId);
+  });
+}
+
 export async function setBranchActiveAction(branchId: string, isActive: boolean) {
   const ctx = await requireRestaurantAdmin();
   return runAction(async () => {

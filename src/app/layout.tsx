@@ -1,17 +1,12 @@
 import type { Metadata, Viewport } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { DM_Mono, DM_Sans, Manrope } from "next/font/google";
 import { Toaster } from "@/components/ui/sonner";
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-sans",
-  subsets: ["latin", "latin-ext"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin", "latin-ext"],
-});
+// Gövde: DM Sans · Başlık: Manrope · Etiket/rakam: DM Mono (hepsi Türkçe karakterli latin-ext)
+const sans = DM_Sans({ variable: "--font-dm-sans", subsets: ["latin", "latin-ext"] });
+const heading = Manrope({ variable: "--font-manrope", subsets: ["latin", "latin-ext"] });
+const mono = DM_Mono({ variable: "--font-dm-mono", weight: ["400", "500"], subsets: ["latin", "latin-ext"] });
 
 export const metadata: Metadata = {
   title: { default: "Menüce", template: "%s · Menüce" },
@@ -25,7 +20,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="tr" className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
+    <html lang="tr" className={`${sans.variable} ${heading.variable} ${mono.variable} h-full antialiased`}>
       <body className="min-h-full flex flex-col bg-background text-foreground">
         {children}
         <Toaster richColors position="top-center" />

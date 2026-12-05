@@ -16,23 +16,25 @@ export function AppHeader({
   leading?: React.ReactNode;
 }) {
   return (
-    <header className="sticky top-0 z-20 flex items-center justify-between gap-4 border-b bg-background px-4 py-3">
+    <header className="sticky top-0 z-20 flex h-[58px] items-center justify-between gap-4 border-b bg-card px-4">
       <div className="flex min-w-0 items-center gap-3">
         {leading}
-        <Link href="/" className="text-lg font-semibold tracking-tight">
-          Menü<span className="text-primary">ce</span>
+        <Link href="/" className="flex items-center gap-2.5" aria-label="Menüce">
+          <span className="grid size-7 place-items-center rounded-[7px] bg-foreground font-heading text-sm font-bold text-white">M</span>
+          <span className="hidden font-heading text-[15px] font-bold tracking-tight sm:inline">Menüce</span>
         </Link>
-        <div className="hidden min-w-0 truncate sm:block">
-          <span className="font-medium">{title}</span>
+        <span className="h-5 w-px bg-border" aria-hidden />
+        <div className="min-w-0 truncate text-sm">
+          <span className="font-semibold">{title}</span>
           {subtitle && <span className="text-muted-foreground"> · {subtitle}</span>}
         </div>
       </div>
       <div className="flex items-center gap-3">
-        <span className="hidden text-sm text-muted-foreground sm:inline">{userName}</span>
+        <span className="hidden text-xs text-muted-foreground sm:inline">{userName}</span>
         <form action={logoutAction}>
-          <Button type="submit" variant="outline" size="lg">
+          <Button type="submit" variant="outline">
             <LogOut />
-            Çıkış
+            <span className="hidden sm:inline">Çıkış</span>
           </Button>
         </form>
       </div>

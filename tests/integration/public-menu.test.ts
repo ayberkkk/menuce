@@ -79,10 +79,24 @@ describe("QR menü — içerik", () => {
       name: "A Restoran",
       slug: "a-restoran",
       logoPath: null,
+      coverPath: null,
       primaryColor: expect.any(String),
       accentColor: expect.any(String),
+      menuTheme: "LIGHT",
+      menuLayout: "LIST",
+      menuCorners: "ROUND",
+      welcomeText: null,
+      instagram: null,
     });
-    expect(menu?.branch).toEqual({ name: "Merkez", slug: "merkez", address: null });
+    expect(menu?.branch).toEqual({
+      name: "Merkez",
+      slug: "merkez",
+      address: null,
+      phone: null,
+      openingHours: null,
+      wifiName: null,
+      wifiPassword: null,
+    });
     expect(Object.keys(menu!)).toEqual(["restaurant", "branch", "categories"]);
   });
 

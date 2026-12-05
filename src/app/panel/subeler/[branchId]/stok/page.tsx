@@ -12,11 +12,13 @@ export default async function StockPage({ params }: PageProps<"/panel/subeler/[b
   const data = await orNotFound(getBranchAvailability(ctx, branchId));
   return (
     <>
-      <p className="mb-4 text-sm text-muted-foreground">
-        Menüyü kopyalamadan, yalnızca bu şube için ürünü <strong>tükendi</strong> (QR menüde etiketle görünür,
-        sipariş alınmaz) veya <strong>gizli</strong> (bu şubede hiç görünmez) yapabilirsiniz.
+      <p className="mb-5 max-w-3xl rounded-[10px] border bg-card px-4 py-3 text-xs leading-relaxed text-muted-foreground">
+        Menüyü kopyalamadan, yalnızca bu şube için ürünü <strong className="text-[#b4771c]">tükendi</strong> (QR menüde etiketle görünür,
+        sipariş alınmaz) veya <strong className="text-foreground">gizli</strong> (bu şubede hiç görünmez) yapabilirsiniz.
       </p>
-      <AvailabilityList branchId={data.id} categories={data.menu.categories} canHide />
+      <div className="max-w-3xl">
+        <AvailabilityList branchId={data.id} categories={data.menu.categories} canHide />
+      </div>
     </>
   );
 }

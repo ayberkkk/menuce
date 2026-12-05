@@ -1,49 +1,41 @@
 "use client";
 
 import { useActionState } from "react";
-import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { Loader2 } from "lucide-react";
+import { Field } from "@/components/site/field";
 import { loginAction, type LoginState } from "./actions";
 
 export function LoginForm() {
   const [state, formAction, pending] = useActionState<LoginState, FormData>(loginAction, {});
 
   return (
-    <form action={formAction} className="flex flex-col gap-5">
+    <>
       {state.error && (
-        <Alert variant="destructive">
-          <AlertDescription>{state.error}</AlertDescription>
-        </Alert>
+        <p className="af-msg" role="alert">
+          {state.error}
+        </p>
       )}
-      <div className="flex flex-col gap-2">
-        <Label htmlFor="email">E-posta</Label>
-        <Input
+      <form action={formAction} className="af-form">
+        <Field
           id="email"
           name="email"
+          label="E-posta"
           type="email"
-          autoComplete="username"
           inputMode="email"
+          autoComplete="username"
+          autoCapitalize="off"
+          spellCheck={false}
           required
+          placeholder="ornek@restoran.com"
           defaultValue={state.email}
-          className="h-12 text-base"
+          key={state.email ?? "e"}
         />
-      </div>
-      <div className="flex flex-col gap-2">
-        <Label htmlFor="password">Şifre</Label>
-        <Input
-          id="password"
-          name="password"
-          type="password"
-          autoComplete="current-password"
-          required
-          className="h-12 text-base"
-        />
-      </div>
-      <Button type="submit" disabled={pending} className="h-12 text-base">
-        {pending ? "Giriş yapılıyor…" : "Giriş yap"}
-      </Button>
-    </form>
+        <Field id="password" name="password" label="Şifre" reveal autoComplete="current-password" required />
+        <button type="submit" className="af-btn" disabled={pending}>
+          {pending && <Loader2 size={16} className="spin" aria-hidden />}
+          {pending ? "Giriş yapılıyor…" : "Giriş yap"}
+        </button>
+      </form>
+    </>
   );
 }

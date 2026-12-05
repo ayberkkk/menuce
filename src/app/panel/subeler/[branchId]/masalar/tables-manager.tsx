@@ -4,14 +4,13 @@ import { useOptimistic, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { ListPlus, Pencil, Plus, Trash2 } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { ConfirmAction } from "@/components/app/confirm-action";
 import { Field } from "@/components/app/field";
-import { EmptyState } from "@/components/app/page-header";
+import { EmptyState, MonoLabel, StatusBadge } from "@/components/app/page-header";
 import { DragHandle, SortableList } from "@/components/app/sortable";
 import { useServerAction } from "@/hooks/use-server-action";
 import { SUGGESTED_SECTIONS } from "@/lib/schemas";
@@ -54,16 +53,36 @@ export function TablesManager({ branchId, tables }: { branchId: string; tables: 
     });
   }
 
+  const active = tables.filter((t) => t.isActive);
+  const bySection = sections
+    .map((sec) => ({ sec, n: active.filter((t) => t.section === sec).length }))
+    .filter((x) => x.n > 0);
+
   return (
     <div className="flex flex-col gap-4">
-      <AddTable branchId={branchId} sections={sections} onBulk={() => setBulkOpen(true)} />
+      <section className="rounded-[10px] border bg-card p-[18px]">
+        <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="font-heading text-sm font-bold">Masa ekle</h2>
+          <p className="text-[11px] text-muted-foreground">
+            {active.length} aktif masa
+            {bySection.length > 0 && ` · ${bySection.map((x) => `${x.sec} ${x.n}`).join(" · ")}`}
+          </p>
+        </div>
+        <AddTable branchId={branchId} sections={sections} onBulk={() => setBulkOpen(true)} />
+      </section>
       {ordered.length === 0 ? (
         <EmptyState>Bu şubede henüz masa yok.</EmptyState>
       ) : (
-        <div className="divide-y rounded-xl border bg-card">
-          <SortableList items={ordered} onReorder={reorder}>
-            {(t) => <Row branchId={branchId} table={t} onEdit={() => setEditing(t)} />}
-          </SortableList>
+        <div className="overflow-hidden rounded-[10px] border bg-card">
+          <div className="flex items-center gap-2 border-b border-[#eef0f3] bg-[#fafbfc] py-2.5 pr-3 pl-11">
+            <MonoLabel className="flex-1">MASA · SÜRÜKLEYEREK SIRALAYIN</MonoLabel>
+            <MonoLabel className="w-[150px] text-right">AKTİF · DÜZENLE · SİL</MonoLabel>
+          </div>
+          <div className="divide-y divide-[#f1f2f5]">
+            <SortableList items={ordered} onReorder={reorder}>
+              {(t) => <Row branchId={branchId} table={t} onEdit={() => setEditing(t)} />}
+            </SortableList>
+          </div>
         </div>
       )}
       <datalist id="sections">
@@ -80,14 +99,16 @@ export function TablesManager({ branchId, tables }: { branchId: string; tables: 
 function Row({ branchId, table, onEdit }: { branchId: string; table: TableRow; onEdit: () => void }) {
   const { pending, run } = useServerAction();
   return (
-    <div className={cn("flex items-center gap-2 bg-card p-2", !table.isActive && "opacity-60")}>
+    <div className={cn("flex items-center gap-2 bg-card px-2 py-1.5", !table.isActive && "bg-[#fafbfc]")}>
       <DragHandle label={`${table.name} masasını sırala`} />
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-lg font-semibold">{table.name}</span>
-          <Badge variant="outline">{table.section}</Badge>
-          {table.hasOpenCheck && <Badge>Açık hesap</Badge>}
-          {!table.isActive && <Badge variant="secondary">Pasif</Badge>}
+          <span className={cn("min-w-10 font-heading text-[17px] font-bold tracking-[-0.02em]", !table.isActive && "text-muted-foreground")}>
+            {table.name}
+          </span>
+          <span className="rounded-[5px] border border-[#e4e6eb] px-1.5 py-0.5 text-[11px] text-[#59606b]">{table.section}</span>
+          {table.hasOpenCheck && <StatusBadge tone="info">Açık hesap</StatusBadge>}
+          {!table.isActive && <StatusBadge>Pasif</StatusBadge>}
         </div>
       </div>
       <Switch

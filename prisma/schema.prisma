@@ -63,15 +63,22 @@ model Membership {
 // ───────────── Restoran / şube ─────────────
 
 model Restaurant {
-  id           String   @id @default(cuid())
-  slug         String   @unique
+  id           String      @id @default(cuid())
+  slug         String      @unique
   name         String
-  isActive     Boolean  @default(true)
+  isActive     Boolean     @default(true)
   logoPath     String?
-  primaryColor String   @default("#0F766E")
-  accentColor  String   @default("#F59E0B")
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  primaryColor String      @default("#0F766E")
+  accentColor  String      @default("#F59E0B")
+  // QR menü görünümü (restoran geneli)
+  coverPath    String?
+  welcomeText  String?
+  instagram    String? // kullanıcı adı, @ olmadan
+  menuTheme    MenuTheme   @default(LIGHT)
+  menuLayout   MenuLayout  @default(LIST)
+  menuCorners  MenuCorners @default(ROUND)
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
 
   users       User[]
   memberships Membership[]
@@ -85,6 +92,11 @@ model Branch {
   slug         String // restoran içinde benzersiz
   name         String
   address      String?
+  // QR menüde gösterilen şube bilgileri
+  phone        String?
+  openingHours String?
+  wifiName     String?
+  wifiPassword String?
   isActive     Boolean    @default(true)
   menuId       String
   restaurant   Restaurant @relation(fields: [restaurantId], references: [id])
@@ -126,6 +138,7 @@ model Category {
   name         String
   sortOrder    Int
   isVisible    Boolean    @default(true)
+  imagePath    String?
   menu         Menu       @relation(fields: [menuId, restaurantId], references: [id, restaurantId], onDelete: Cascade)
   items        MenuItem[]
 
@@ -152,6 +165,24 @@ model MenuItem {
 
   @@unique([id, restaurantId])
   @@index([categoryId, sortOrder])
+}
+
+enum MenuTheme {
+  LIGHT
+  DARK
+  WARM
+}
+
+enum MenuLayout {
+  LIST // satır: metin solda, küçük fotoğraf sağda
+  CARDS // büyük fotoğraflı kart
+  GRID // iki sütun ızgara
+}
+
+enum MenuCorners {
+  ROUND
+  SOFT
+  SQUARE
 }
 
 enum ItemAvailability {
@@ -241,18 +272,21 @@ enum OrderStatus {
 }
 
 model Order {
-  id           String      @id @default(cuid())
-  restaurantId String
-  branchId     String
-  checkId      String
-  source       OrderSource @default(WAITER)
-  status       OrderStatus @default(SENT)
-  createdById  String? // müşteri siparişinde null olabilir
-  createdAt    DateTime    @default(now())
-  check        Check       @relation(fields: [checkId, restaurantId], references: [id, restaurantId])
-  items        OrderItem[]
+  id              String      @id @default(cuid())
+  restaurantId    String
+  branchId        String
+  checkId         String
+  source          OrderSource @default(WAITER)
+  status          OrderStatus @default(SENT)
+  createdById     String? // müşteri siparişinde null olabilir
+  // Garson cihazının ürettiği istek kimliği: aynı gönderim tekrar gelirse ikinci sipariş yazılmaz
+  clientRequestId String?
+  createdAt       DateTime    @default(now())
+  check           Check       @relation(fields: [checkId, restaurantId], references: [id, restaurantId])
+  items           OrderItem[]
 
   @@unique([id, restaurantId])
+  @@unique([restaurantId, clientRequestId])
   @@index([branchId, createdAt])
   @@index([restaurantId, createdAt])
 }

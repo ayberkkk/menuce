@@ -1,0 +1,14 @@
+# Menüce önündeki ters vekil: alan adına otomatik HTTPS (Let's Encrypt) alır ve yeniler.
+# DOMAIN .env'den gelir (ör. menu.ornek.com). Alan adının DNS kaydı bu sunucuyu göstermeli.
+{$DOMAIN} {
+	# Garson/kasa canlı bağlantısı (SSE) uzun süre açık kalır; Caddy text/event-stream'i
+	# tamponlamadan iletir. Sıkıştırmayı uygulama yapar, burada ayrıca açılmaz.
+	reverse_proxy app:3000
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+}

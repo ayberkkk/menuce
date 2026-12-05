@@ -1,14 +1,22 @@
-import { AppHeader } from "@/components/app/app-header";
+import { AdminShell, type AdminNavGroup } from "@/components/app/admin-shell";
 import { requireSuperAdmin } from "@/server/auth/session";
+
+const NAV: AdminNavGroup[] = [
+  { label: "GENEL", items: [{ href: "/platform", label: "Platform özeti", icon: "dashboard", exact: true }] },
+  {
+    label: "RESTORANLAR",
+    items: [
+      { href: "/platform/restoranlar", label: "Restoranlar", icon: "store" },
+      { href: "/platform/restoranlar/yeni", label: "Restoran ekle", icon: "plus", exact: true },
+    ],
+  },
+];
 
 export default async function PlatformLayout({ children }: LayoutProps<"/platform">) {
   const ctx = await requireSuperAdmin();
   return (
-    <div className="flex min-h-svh flex-col">
-      <AppHeader title="Platform yönetimi" userName={ctx.name} />
-      <main className="flex-1 p-4 md:p-8">
-        <div className="mx-auto max-w-5xl">{children}</div>
-      </main>
-    </div>
+    <AdminShell product="PLATFORM" groups={NAV} user={{ name: ctx.name, email: ctx.email }}>
+      {children}
+    </AdminShell>
   );
 }

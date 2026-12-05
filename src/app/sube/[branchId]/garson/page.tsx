@@ -1,16 +1,30 @@
 import type { Metadata } from "next";
-import { AppHeader, ComingSoon } from "@/components/app/app-header";
+import Link from "next/link";
+import { PackageX } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { requireBranchRole } from "@/server/auth/session";
+import { getFloor } from "@/server/services/checks";
+import { FloorPlan } from "./floor-plan";
 
-export const metadata: Metadata = { title: "Garson" };
+export const metadata: Metadata = { title: "Masalar" };
 
 export default async function WaiterPage({ params }: PageProps<"/sube/[branchId]/garson">) {
   const { branchId } = await params;
   const { ctx, branch } = await requireBranchRole(branchId, ["WAITER"]);
+  const floor = await getFloor(ctx, branch.id);
   return (
-    <>
-      <AppHeader title="Garson" subtitle={branch.name} userName={ctx.name} />
-      <ComingSoon>Masa planı ve sipariş ekranı (d) aşamasında gelecek.</ComingSoon>
-    </>
+    <main className="flex-1 px-3 pt-5 pb-12 sm:px-5">
+      <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="font-heading text-[26px] leading-tight font-bold tracking-[-0.03em]">Masalar</h1>
+          <p className="mt-1 text-[13px] text-muted-foreground">Sipariş almak için masaya dokunun.</p>
+        </div>
+        <Button variant="outline" size="lg" nativeButton={false} render={<Link href={`/sube/${branch.id}/garson/stok`} />}>
+          <PackageX />
+          Stok durumu
+        </Button>
+      </div>
+      <FloorPlan branchId={branch.id} tables={floor.tables} />
+    </main>
   );
 }
