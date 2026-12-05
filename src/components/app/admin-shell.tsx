@@ -220,7 +220,7 @@ export function AdminShell({
           </div>
         </header>
         <main className="w-full flex-1 px-4 pt-7 pb-16 md:px-8">
-          <div className="max-w-[1200px]">{children}</div>
+          <div className="w-full">{children}</div>
         </main>
       </div>
     </div>

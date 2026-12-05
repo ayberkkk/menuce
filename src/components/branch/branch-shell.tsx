@@ -43,7 +43,7 @@ export function BranchShell({
   return (
     <div className="flex min-h-svh flex-col bg-background">
       <header className="sticky top-0 z-30 bg-sidebar text-sidebar-foreground">
-        <div className="mx-auto flex h-[58px] max-w-[1400px] items-center gap-3 px-3 sm:px-5">
+        <div className="flex h-[58px] w-full items-center gap-3 px-3 sm:px-5">
           <Link href={`/sube/${branchId}/${screens[0]?.key ?? "garson"}`} className="flex min-w-0 items-center gap-2.5">
             <span className="grid size-8 flex-none place-items-center rounded-lg bg-iris font-heading text-base font-bold text-white">M</span>
             <span className="min-w-0 leading-tight">
@@ -107,7 +107,7 @@ export function BranchShell({
           </div>
         </div>
       </header>
-      <div className="mx-auto flex w-full max-w-[1400px] flex-1 flex-col">{children}</div>
+      <div className="flex w-full flex-1 flex-col">{children}</div>
     </div>
   );
 }
