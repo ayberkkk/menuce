@@ -60,8 +60,29 @@ test.describe("tanıtım sayfası ve SEO", () => {
     const sitemap = await (await request.get("/sitemap.xml")).text();
     expect(sitemap).toContain("<loc>http://localhost:3100/</loc>");
     expect(sitemap).toContain("<loc>http://localhost:3100/kayit</loc>");
+    expect(sitemap).not.toContain("/giris");
 
     const manifest = await (await request.get("/manifest.webmanifest")).json();
     expect(manifest).toMatchObject({ name: "Menüce", lang: "tr" });
+  });
+
+  test("güvenlik başlıkları gönderilir, X-Powered-By gönderilmez", async ({ request }) => {
+    const res = await request.get("/");
+    const h = res.headers();
+    expect(h["strict-transport-security"]).toContain("max-age=31536000");
+    expect(h["x-content-type-options"]).toBe("nosniff");
+    expect(h["x-frame-options"]).toBe("SAMEORIGIN");
+    expect(h["referrer-policy"]).toBe("strict-origin-when-cross-origin");
+    expect(h["x-powered-by"]).toBeUndefined();
+  });
+
+  test("kayıt sayfası canonical'lı ve indekslenir; giriş sayfası noindex", async ({ page }) => {
+    await page.goto("/kayit");
+    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", "http://localhost:3100/kayit");
+    await expect(page.locator('meta[property="og:url"]')).toHaveAttribute("content", "http://localhost:3100/kayit");
+    await expect(page.locator('meta[name="description"]')).toHaveAttribute("content", /hesabınızı oluşturun/);
+    await page.goto("/giris");
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "noindex, follow");
+    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", "http://localhost:3100/giris");
   });
 });

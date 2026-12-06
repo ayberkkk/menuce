@@ -10,6 +10,24 @@ const nextConfig: NextConfig = {
   // herkese açık QR menü sayfası revalidateTag ile önbelleklenir.
   cacheComponents: false,
   serverExternalPackages: ["@node-rs/argon2", "sharp"],
+  // Yanıtlarda "X-Powered-By: Next.js" gönderilmez
+  poweredByHeader: false,
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          // Tarayıcı siteye bir yıl boyunca yalnızca https ile bağlanır (http isteğini kendisi yükseltir)
+          { key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          // Panel ve kasa ekranları başka bir sitede çerçeve içine alınamaz (tıklama tuzağı)
+          { key: "X-Frame-Options", value: "SAMEORIGIN" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=()" },
+        ],
+      },
+    ];
+  },
   experimental: {
     // görsel yükleme (en fazla 5 MB) + form alanları
     serverActions: { bodySizeLimit: "6mb" },
