@@ -2,9 +2,50 @@
 
 > Menün cebinde.
 
-Çok restoranlı, çok şubeli QR menü ve sipariş sistemi. Plan: [`docs/PLAN.md`](docs/PLAN.md)
+Restoranlar için QR menü ve sipariş sistemi. Müşteri masadaki QR kodu okutur, sipariş garsona,
+mutfağa ve kasaya anında düşer; tüm şubeler tek panelden yönetilir.
 
-> Bu README geliştirme için hızlı başlangıçtır. Deploy ve yedekleme notları (f) aşamasında eklenecek.
+## Menüce ile neler kolaylaşıyor?
+
+| Eskiden | Menüce ile |
+|---|---|
+| Menü değişince yeniden baskı | Fiyatı, ürünü, fotoğrafı panelden değiştirirsiniz; QR menü anında güncellenir |
+| "Bu bitti mi?" diye mutfağa koşmak | Tükenen ürün tek dokunuşla işaretlenir, menüde "Tükendi" yazar, sipariş edilemez |
+| Garsonu beklemek, el kaldırmak | Müşteri masadan sipariş verir; garson onaylar, sipariş mutfağa gider |
+| Kâğıt adisyon, okunmayan el yazısı | Sipariş notuyla birlikte (ör. "acısız") mutfak ekranına düşer |
+| "Benim yemeğim nerede?" | Mutfak fişi Yeni → Hazırlanıyor → Hazır diye ilerletir; hazır olunca garsona sesli bildirim gelir |
+| Hesap çıkarırken hesap makinesi | Kasa açık hesapları canlı görür; nakit, kart, parçalı ödeme, para üstü, indirim hazır |
+| Gün sonu defter tutmak | Günlük ciro, ödeme yöntemi, saatlik yoğunluk, en çok satanlar, personel satışları; hepsi CSV iner |
+| Her şube için ayrı düzen | Ortak ya da şubeye özel menü, şube bazında masa, personel ve stok, hepsi tek panelde |
+
+### Kime ne kazandırır?
+
+- **Müşteri:** Uygulama indirmeden telefonda fotoğraflı, alerjen bilgili, aranabilir menü. Açık/kapalı durumu,
+  Wi-Fi şifresi (tek dokunuşla kopyalanır), yol tarifi ve telefon aynı ekranda. Masadan sipariş verir,
+  durumunu (onay bekliyor / onaylandı) canlı izler.
+- **Garson:** Masa planında boş, dolu ve hesap isteyen masalar bir bakışta. Tabletten notlu sipariş; bağlantı
+  kopsa bile aynı sipariş iki kez gitmez. QR siparişleri onaylar, mutfağın "hazır" dediğini görüp servis eder.
+- **Mutfak:** Siparişler büyük ekranda sütunlar halinde; fişi sürükleyerek ya da düğmeyle ilerletir. Bekleyen
+  fişler 10 ve 20 dakikada renk değiştirir, yeni sipariş sesle uyarır, hatalı dokunuş geri alınır.
+- **Kasa:** Yeni sipariş ve hesap isteği sesli gelir. Parçalı ödeme, indirim, ürün iptali ve yetki kontrolü.
+- **Restoran sahibi:** Menü, şube, personel ve raporlar tek panelde. Her işlem denetim kaydına yazılır;
+  personel yalnızca kendi şubesinde, kendi görevinin ekranını görür.
+
+### Neden güvenilir?
+
+- Her restoranın verisi veritabanı düzeyinde (PostgreSQL RLS) ayrılmıştır; bir restoran başkasının menüsünü,
+  siparişini ya da raporunu göremez. Bu, otomatik testlerle her değişiklikte doğrulanır.
+- Para kuruş cinsinden tutulur; yuvarlama hatası olmaz.
+- Kurulum gerektirmez: telefon, tablet ya da bilgisayarda tarayıcıda çalışır.
+
+### Fiyat
+
+İlk 7 gün ücretsiz, kredi kartı istenmez. Sonra tek plan: **aylık 249,99 TL**. Şube, masa ve personel sayısında
+ek ücret yok.
+
+---
+
+Plan ve teknik kararlar: [`docs/PLAN.md`](docs/PLAN.md). Aşağıdaki bölümler geliştirme ve kurulum içindir.
 
 ## Yerel geliştirme
 
