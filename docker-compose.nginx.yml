@@ -1,0 +1,13 @@
+# Üretim eki: sunucuda zaten nginx varken (başka siteler 80/443'ü kullanıyor).
+# .env'de COMPOSE_FILE=docker-compose.yml:docker-compose.nginx.yml ayarlanınca her
+# "docker compose ..." komutu bu dosyayı da kullanır.
+#  - Veritabanı dışarıya hiç port açmaz.
+#  - Uygulama yalnızca sunucunun içine açılır: 127.0.0.1:3010 (3000 başka uygulamada).
+#  - HTTPS'i sunucudaki nginx + certbot yapar: deploy/nginx/menuce.wutify.com.conf
+services:
+  db:
+    ports: !reset []
+
+  app:
+    ports: !override
+      - "127.0.0.1:${APP_HOST_PORT:-3010}:3000"

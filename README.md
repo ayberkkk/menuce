@@ -280,6 +280,34 @@ Seed bittikten sonra `.env`'deki `SEED_SUPERADMIN_PASSWORD` satırını silebili
 Caddy sertifikayı kendisi alır ve yeniler (`deploy/Caddyfile`). Garson/kasa ekranlarının canlı bağlantısı (SSE) Caddy üzerinden tamponlanmadan geçer.
 Başka bir ters vekil (nginx vb.) kullanacaksanız `/api/sube/*/olaylar` için tamponlamayı kapatın (`proxy_buffering off;`) ve zaman aşımını uzun tutun.
 
+### Mevcut nginx'li sunucuya kurulum (menuce.wutify.com)
+
+Sunucuda başka siteler nginx ile 80/443'te yayındaysa Caddy kullanılmaz. Menüce Docker'da `127.0.0.1:3010`'da
+çalışır, nginx'e ayrı bir site olarak eklenir; diğer sitelerin ayarlarına dokunulmaz.
+
+```bash
+cd /home/menuce && git pull
+bash scripts/setup-env.sh                              # .env: rastgele şifreler + sorulan bilgiler
+docker compose up -d --build                           # db → migrate → app (127.0.0.1:3010)
+docker compose run --rm migrate npx prisma db seed     # yalnızca ilk kurulumda: süper yönetici
+curl -sI http://127.0.0.1:3010/robots.txt | head -1    # HTTP/1.1 200 OK
+```
+
+nginx (önce varsayılan site var mı bakın; `default_server` çıkarsa `00-default-deny.conf`'u eklemeyin):
+
+```bash
+grep -Rn "default_server" /etc/nginx/sites-enabled/
+cp deploy/nginx/menuce.wutify.com.conf /etc/nginx/sites-available/
+ln -s /etc/nginx/sites-available/menuce.wutify.com.conf /etc/nginx/sites-enabled/
+cp deploy/nginx/00-default-deny.conf /etc/nginx/sites-available/ &&   ln -s /etc/nginx/sites-available/00-default-deny.conf /etc/nginx/sites-enabled/
+nginx -t && systemctl reload nginx                     # test geçmezse reload yapılmaz
+certbot --nginx -d menuce.wutify.com --redirect        # SSL + http→https
+```
+
+`00-default-deny.conf` tanımı olmayan alan adlarını reddeder; böylece sunucuya yönlenen ama nginx'te tanımı olmayan
+bir ad başka bir sitenin içeriğini ya da sertifikasını göstermez. Cloudflare kullanılıyorsa SSL/TLS modu **Full (strict)**
+olmalı (Flexible + certbot yönlendirmesi sonsuz döngü yapar).
+
 **Güncelleme**
 
 ```bash
