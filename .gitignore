@@ -54,3 +54,6 @@ next-env.d.ts
 
 # Yedekler (scripts/backup.sh)
 /backups/
+
+# Kişisel giriş bilgileri: asla commit edilmez
+giris.txt

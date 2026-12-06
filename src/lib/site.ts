@@ -24,7 +24,10 @@ export const SITE = {
   /** Aylık plan, kuruş */
   priceKurus: 24999,
   locale: "tr_TR",
+  instagram: "menuceapp",
 } as const;
+
+export const INSTAGRAM_URL = `https://www.instagram.com/${SITE.instagram}/`;
 
 export function siteUrl(): string {
   const raw = process.env.PUBLIC_BASE_URL || process.env.AUTH_URL || "http://localhost:3000";

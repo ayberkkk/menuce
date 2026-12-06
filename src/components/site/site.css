@@ -173,7 +173,7 @@
 
 /* Alt bilgi */
 .lp-footer { padding-top: 72px; border-top: 1px solid var(--lp-line); overflow: hidden; background: var(--lp-solid); }
-.lp-foot-grid { display: grid; grid-template-columns: 1.6fr 1fr 1fr; gap: 32px; }
+.lp-foot-grid { display: grid; grid-template-columns: 1.6fr 1fr 1fr 1fr; gap: 32px; }
 .lp-foot-grid > div p { margin-top: 14px; max-width: 32ch; color: var(--lp-mut); font-size: 14px; }
 .lp-foot-grid nav { display: grid; align-content: start; }
 .lp-foot-h { font-size: 13px; font-weight: 600; margin-bottom: 6px; }

@@ -20,9 +20,11 @@ test.describe("tanıtım sayfası ve SEO", () => {
 
     // JSON-LD: geçerli JSON, beklenen türler; SSS sayfadaki sorularla aynı
     const raw = await page.locator('script[type="application/ld+json"]').first().textContent();
-    const graph = (JSON.parse(raw!) as { "@graph": { "@type": string; mainEntity?: unknown[]; offers?: { price: string } }[] })["@graph"];
+    const graph = (JSON.parse(raw!) as { "@graph": { "@type": string; mainEntity?: unknown[]; offers?: { price: string }; sameAs?: string[] }[] })["@graph"];
     expect(graph.map((g) => g["@type"])).toEqual(["Organization", "WebSite", "SoftwareApplication", "FAQPage"]);
     expect(graph[2].offers?.price).toBe("249.99");
+    expect(graph[0].sameAs).toEqual(["https://www.instagram.com/menuceapp/"]);
+    await expect(page.locator(".lp-footer a[href='https://www.instagram.com/menuceapp/']")).toHaveText("Instagram · @menuceapp");
     const faqCount = await page.locator("#sss details").count();
     expect(graph[3].mainEntity).toHaveLength(faqCount);
   });

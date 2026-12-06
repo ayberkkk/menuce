@@ -22,7 +22,7 @@ import { Reveal } from "@/components/site/reveal";
 import { ContactForm } from "@/components/site/contact-form";
 import { getAuthContext } from "@/server/auth/session";
 import { homePathFor } from "@/server/auth/permissions";
-import { jsonLd, SITE, siteUrl } from "@/lib/site";
+import { INSTAGRAM_URL, jsonLd, SITE, siteUrl } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: { absolute: SITE.title },
@@ -48,6 +48,7 @@ function structuredData() {
         url,
         logo: `${url}/icon.svg`,
         slogan: SITE.slogan,
+        sameAs: [INSTAGRAM_URL],
       },
       {
         "@type": "WebSite",
@@ -491,6 +492,12 @@ export default async function HomePage() {
             <p className="lp-foot-h">Hesap</p>
             <Link href="/giris">Giriş yap</Link>
             <Link href="/kayit">Hesap oluştur</Link>
+          </nav>
+          <nav aria-label="Sosyal medya">
+            <p className="lp-foot-h">Takip edin</p>
+            <a href={INSTAGRAM_URL} target="_blank" rel="noopener noreferrer">
+              Instagram · @{SITE.instagram}
+            </a>
           </nav>
         </div>
         <div className="lp-foot-bar">
