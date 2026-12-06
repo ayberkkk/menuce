@@ -57,3 +57,6 @@ next-env.d.ts
 
 # Kişisel giriş bilgileri: asla commit edilmez
 giris.txt
+
+# Pazarlama görselleri ve notları: yalnızca yerelde
+/marketing/
