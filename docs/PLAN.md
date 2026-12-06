@@ -584,6 +584,7 @@ g) Ek: tanıtım sayfası (`/`), yeni giriş ekranı, `/kayit` ile anında resto
 h) Ek: QR menü görünümü sayfası (kapak, tema, düzen, köşe, karşılama, Instagram, kategori görselleri; şube başına saat/telefon/Wi-Fi) ✅
 i) Ek: menü düzenleyicide fotoğraf araçları (fotoğraf özeti, "fotoğrafsızları göster", satırdan tek tık/sürükle-bırak yükleme, dosya adıyla eşleştiren toplu yükleme) ✅
 j) Ek: müşterinin masa QR'ından siparişi — masa başına gizli anahtarlı QR (yenilenebilir), şube bazında aç/kapat, istek garson onayına düşer (`CustomerOrder`), onayda `placeOrder` ile kasaya geçer (kaynak `CUSTOMER_QR`); müşteri durumu canlı izler ✅
+k) Ek: mutfak ekranı — yeni `KITCHEN` rolü; garsonun gönderdiği ve onaylanan QR siparişleri fiş olarak düşer: Yeni → Hazırlanıyor → Hazır (`Order.status`, zaman damgalı); hazır fiş garson ekranında "Servis edildi" ile kapanır. QR menü: ürün paneli kaldırıldı, her şey listede, sepete ekleme fotoğraftaki "+" ile ✅
 
 Seed: süper yönetici, "Örnek Kebap" restoranı (yönetici + 2 garson + 1 kasa), 2 şube
 (ikisi de aynı menüyü paylaşır), ~6 kategori / ~25 ürün, her şubede 10 masa.

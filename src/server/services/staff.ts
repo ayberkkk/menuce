@@ -50,11 +50,15 @@ export async function getStaff(ctx: TenantContext, userId: string) {
     }),
   );
   if (!user) throw new NotFoundError("Personel");
-  const byBranch = new Map<string, { branchId: string; waiter: boolean; cashier: boolean; canVoidAndDiscount: boolean }>();
+  const byBranch = new Map<
+    string,
+    { branchId: string; waiter: boolean; cashier: boolean; kitchen: boolean; canVoidAndDiscount: boolean }
+  >();
   for (const m of user.memberships) {
     if (!m.branchId) continue;
-    const a = byBranch.get(m.branchId) ?? { branchId: m.branchId, waiter: false, cashier: false, canVoidAndDiscount: false };
+    const a = byBranch.get(m.branchId) ?? { branchId: m.branchId, waiter: false, cashier: false, kitchen: false, canVoidAndDiscount: false };
     if (m.role === "WAITER") a.waiter = true;
+    if (m.role === "KITCHEN") a.kitchen = true;
     if (m.role === "CASHIER") {
       a.cashier = true;
       a.canVoidAndDiscount = m.canVoidAndDiscount;
@@ -166,7 +170,7 @@ function membershipRows(restaurantId: string, userId: string, data: StaffInput) 
     restaurantId: string;
     userId: string;
     branchId: string | null;
-    role: "RESTAURANT_ADMIN" | "WAITER" | "CASHIER";
+    role: "RESTAURANT_ADMIN" | "WAITER" | "CASHIER" | "KITCHEN";
     canVoidAndDiscount: boolean;
   }[] = [];
   if (data.isAdmin) rows.push({ restaurantId, userId, branchId: null, role: "RESTAURANT_ADMIN", canVoidAndDiscount: false });
@@ -178,6 +182,7 @@ function membershipRows(restaurantId: string, userId: string, data: StaffInput) 
     if (a.cashier) {
       rows.push({ restaurantId, userId, branchId: a.branchId, role: "CASHIER", canVoidAndDiscount: a.canVoidAndDiscount });
     }
+    if (a.kitchen) rows.push({ restaurantId, userId, branchId: a.branchId, role: "KITCHEN", canVoidAndDiscount: false });
   }
   return rows;
 }
@@ -187,7 +192,7 @@ function describeRoles(data: StaffInput) {
     name: data.name,
     email: data.email,
     isAdmin: data.isAdmin,
-    assignments: data.assignments.filter((a) => a.waiter || a.cashier),
+    assignments: data.assignments.filter((a) => a.waiter || a.cashier || a.kitchen),
   };
 }
 

@@ -1,8 +1,16 @@
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import { MonoLabel, StatusBadge } from "@/components/app/page-header";
+import {
+  SUBSCRIPTION_STATUS_LABEL,
+  formatSubscriptionDate,
+  subscriptionState,
+} from "@/lib/subscription";
 
-const dateFmt = new Intl.DateTimeFormat("tr-TR", { dateStyle: "medium", timeZone: "Europe/Istanbul" });
+const dateFmt = new Intl.DateTimeFormat("tr-TR", {
+  dateStyle: "medium",
+  timeZone: "Europe/Istanbul",
+});
 
 export interface RestaurantRow {
   id: string;
@@ -10,46 +18,109 @@ export interface RestaurantRow {
   slug: string;
   isActive: boolean;
   createdAt: Date;
+  trialEndsAt: Date;
+  paidUntil: Date | null;
   _count: { branches: number; users: number };
 }
 
-export function RestaurantTable({ restaurants }: { restaurants: RestaurantRow[] }) {
+export function RestaurantTable({
+  restaurants,
+}: {
+  restaurants: RestaurantRow[];
+}) {
   if (restaurants.length === 0) {
-    return <p className="px-[18px] py-10 text-center text-xs text-muted-foreground">Henüz restoran yok.</p>;
+    return (
+      <p className="px-[18px] py-10 text-center text-xs text-muted-foreground">
+        Henüz restoran yok.
+      </p>
+    );
   }
   return (
     <div className="overflow-x-auto">
       <table className="w-full border-collapse text-xs">
         <thead>
           <tr className="border-b border-[#eef0f3] bg-[#fafbfc] text-left">
-            <th className="px-[18px] py-2.5"><MonoLabel>RESTORAN</MonoLabel></th>
-            <th className="px-[18px] py-2.5 text-right"><MonoLabel>ŞUBE</MonoLabel></th>
-            <th className="px-[18px] py-2.5 text-right"><MonoLabel>KULLANICI</MonoLabel></th>
-            <th className="hidden px-[18px] py-2.5 sm:table-cell"><MonoLabel>OLUŞTURULMA</MonoLabel></th>
-            <th className="px-[18px] py-2.5"><MonoLabel>DURUM</MonoLabel></th>
+            <th className="px-[18px] py-2.5">
+              <MonoLabel>RESTORAN</MonoLabel>
+            </th>
+            <th className="px-[18px] py-2.5 text-right">
+              <MonoLabel>ŞUBE</MonoLabel>
+            </th>
+            <th className="px-[18px] py-2.5 text-right">
+              <MonoLabel>KULLANICI</MonoLabel>
+            </th>
+            <th className="hidden px-[18px] py-2.5 sm:table-cell">
+              <MonoLabel>OLUŞTURULMA</MonoLabel>
+            </th>
+            <th className="px-[18px] py-2.5">
+              <MonoLabel>ABONELİK</MonoLabel>
+            </th>
+            <th className="px-[18px] py-2.5">
+              <MonoLabel>DURUM</MonoLabel>
+            </th>
             <th className="w-8" />
           </tr>
         </thead>
         <tbody>
-          {restaurants.map((r) => (
-            <tr key={r.id} className="group relative border-b border-[#f1f2f5] last:border-0 hover:bg-[#fafaff]">
-              <td className="px-[18px] py-3">
-                <Link href={`/platform/restoranlar/${r.id}`} className="block font-semibold after:absolute after:inset-0">
-                  {r.name}
-                </Link>
-                <span className="font-mono text-[11px] text-[#8a919c]">/m/{r.slug}</span>
-              </td>
-              <td className="px-[18px] py-3 text-right tabular-nums">{r._count.branches}</td>
-              <td className="px-[18px] py-3 text-right tabular-nums">{r._count.users}</td>
-              <td className="hidden px-[18px] py-3 text-muted-foreground sm:table-cell">{dateFmt.format(r.createdAt)}</td>
-              <td className="px-[18px] py-3">
-                {r.isActive ? <StatusBadge tone="ok">Aktif</StatusBadge> : <StatusBadge>Pasif</StatusBadge>}
-              </td>
-              <td className="pr-4 text-muted-foreground">
-                <ChevronRight className="size-4 transition-transform group-hover:translate-x-0.5" aria-hidden />
-              </td>
-            </tr>
-          ))}
+          {restaurants.map((r) => {
+            const sub = subscriptionState(r);
+            return (
+              <tr
+                key={r.id}
+                className="group relative border-b border-[#f1f2f5] last:border-0 hover:bg-[#fafaff]"
+              >
+                <td className="px-[18px] py-3">
+                  <Link
+                    href={`/platform/restoranlar/${r.id}`}
+                    className="block font-semibold after:absolute after:inset-0"
+                  >
+                    {r.name}
+                  </Link>
+                  <span className="font-mono text-[11px] text-[#8a919c]">
+                    /m/{r.slug}
+                  </span>
+                </td>
+                <td className="px-[18px] py-3 text-right tabular-nums">
+                  {r._count.branches}
+                </td>
+                <td className="px-[18px] py-3 text-right tabular-nums">
+                  {r._count.users}
+                </td>
+                <td className="hidden px-[18px] py-3 text-muted-foreground sm:table-cell">
+                  {dateFmt.format(r.createdAt)}
+                </td>
+                <td className="px-[18px] py-3">
+                  <StatusBadge
+                    tone={
+                      sub.status === "ACTIVE"
+                        ? "ok"
+                        : sub.status === "EXPIRED"
+                          ? "bad"
+                          : undefined
+                    }
+                  >
+                    {SUBSCRIPTION_STATUS_LABEL[sub.status]}
+                  </StatusBadge>
+                  <span className="mt-0.5 block font-mono text-[10.5px] text-[#8a919c]">
+                    {formatSubscriptionDate(sub.endsAt)}
+                  </span>
+                </td>
+                <td className="px-[18px] py-3">
+                  {r.isActive ? (
+                    <StatusBadge tone="ok">Aktif</StatusBadge>
+                  ) : (
+                    <StatusBadge>Pasif</StatusBadge>
+                  )}
+                </td>
+                <td className="pr-4 text-muted-foreground">
+                  <ChevronRight
+                    className="size-4 transition-transform group-hover:translate-x-0.5"
+                    aria-hidden
+                  />
+                </td>
+              </tr>
+            );
+          })}
         </tbody>
       </table>
     </div>

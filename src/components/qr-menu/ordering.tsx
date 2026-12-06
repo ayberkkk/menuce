@@ -16,7 +16,6 @@ import {
   Loader2,
   Minus,
   Plus,
-  ShoppingBag,
   Trash2,
   XCircle,
 } from "lucide-react";
@@ -229,86 +228,65 @@ export function OrderingProvider({
 export function TableBanner() {
   const o = useOrdering();
   if (!o) return null;
+  // Tek satır: menüye yer bırakır
   return (
     <div className="mx-auto w-full max-w-2xl px-5 pt-3">
-      <div className="flex items-center gap-3 rounded-[var(--m-r-img)] border border-[var(--m-line)] bg-[var(--m-card)] px-4 py-3">
-        <span className="grid size-10 shrink-0 place-items-center rounded-[var(--m-r-img)] bg-[var(--brand)] font-heading text-[15px] font-bold text-[var(--brand-fg)]">
-          {o.tableName.length <= 3 ? (
-            o.tableName
-          ) : (
-            <ShoppingBag className="size-5" aria-hidden />
-          )}
+      <p className="flex items-center gap-2.5 rounded-[var(--m-r-pill)] border border-[var(--m-line)] bg-[var(--m-card)] py-1.5 pr-4 pl-1.5 text-[13px]">
+        <span className="shrink-0 rounded-[var(--m-r-pill)] bg-[var(--brand)] px-2.5 py-1 font-heading text-[13px] font-bold text-[var(--brand-fg)]">
+          Masa {o.tableName}
         </span>
-        <div className="min-w-0">
-          <p className="truncate font-heading text-[15px] font-bold">
-            Masa {o.tableName}
-          </p>
-          <p className="text-[13px] leading-snug text-[var(--m-mut)]">
-            {o.enabled
-              ? "Ürüne dokunup sepete ekleyin; siparişiniz garson onayıyla mutfağa gider."
-              : "Sipariş için lütfen garsonumuzu çağırın."}
-          </p>
-        </div>
-      </div>
+        <span className="min-w-0 truncate text-[var(--m-mut)]">
+          {o.enabled ? "Fotoğraftaki + ile sepete ekleyin" : "Sipariş için garsonumuzu çağırın"}
+        </span>
+      </p>
     </div>
   );
 }
 
-/** Ürün listesinde sepetteki adet. */
-export function InCartBadge({ itemId }: { itemId: string }) {
+/**
+ * Ürün fotoğrafının köşesindeki sepet düğmesi: önce "+", eklenince "− adet +".
+ * Sipariş kapalıysa, ürün tükendiyse ya da panel önizlemesindeyse görünmez.
+ */
+export function QuickAdd({ item }: { item: PublicMenuItem }) {
   const o = useOrdering();
-  const n = o?.qty(itemId) ?? 0;
-  if (!n) return null;
-  return (
-    <span className="rounded-[var(--m-r-pill)] bg-[var(--brand)] px-2 py-0.5 text-[11px] font-bold text-[var(--brand-fg)] tabular-nums">
-      Sepette {n}
-    </span>
-  );
-}
-
-/** Ürün panelinin altındaki "sepete ekle" bölümü. */
-export function AddToCart({
-  item,
-  onAdded,
-}: {
-  item: PublicMenuItem;
-  onAdded: () => void;
-}) {
-  const o = useOrdering();
-  const [qty, setQty] = useState(1);
-  const [note, setNote] = useState("");
   if (!o?.enabled || item.soldOut) return null;
-  const inCart = o.qty(item.id);
+  const n = o.qty(item.id);
+  const shell =
+    "flex h-10 items-center rounded-[var(--m-r-pill)] bg-[var(--brand)] text-[var(--brand-fg)] shadow-[0_4px_14px_rgba(0,0,0,.28)]";
+  if (n === 0) {
+    return (
+      <button
+        type="button"
+        onClick={() => o.add(item, 1, "")}
+        aria-label={`${item.name} sepete ekle, ${formatKurus(item.priceKurus)}`}
+        className={cn(shell, "w-10 justify-center transition-transform active:scale-90")}
+      >
+        <Plus className="size-5" strokeWidth={2.6} aria-hidden />
+      </button>
+    );
+  }
   return (
-    <div className="flex flex-col gap-3 border-t border-[var(--m-line)] pt-4">
-      <label className="flex flex-col gap-1.5">
-        <span className="text-[13px] font-semibold">Not (isteğe bağlı)</span>
-        <input
-          value={note}
-          onChange={(e) => setNote(e.target.value)}
-          maxLength={140}
-          placeholder="ör. Acısız olsun"
-          className="h-11 rounded-[var(--m-r-img)] border border-[var(--m-line)] bg-[var(--m-bg)] px-3 text-[15px] outline-none placeholder:text-[var(--m-mut)] focus:border-[var(--brand)]"
-        />
-      </label>
-      <div className="flex items-center gap-3">
-        <Stepper value={qty} onChange={setQty} min={1} label={item.name} />
-        <button
-          type="button"
-          onClick={() => {
-            o.add(item, qty, note);
-            onAdded();
-          }}
-          className="flex h-12 flex-1 items-center justify-center gap-2 rounded-[var(--m-r-pill)] bg-[var(--brand)] px-4 text-[15px] font-bold text-[var(--brand-fg)] active:scale-[0.98]"
-        >
-          Sepete ekle · {formatKurus(item.priceKurus * qty)}
-        </button>
-      </div>
-      {inCart > 0 && (
-        <p className="text-center text-[12px] text-[var(--m-mut)]">
-          Sepetinizde zaten {inCart} adet var.
-        </p>
-      )}
+    <div className={cn(shell, "gap-0.5 px-1")} role="group" aria-label={`${item.name}: sepette ${n} adet`}>
+      <button
+        type="button"
+        onClick={() => o.setQty(item.id, n - 1)}
+        aria-label={n === 1 ? "Sepetten çıkar" : "Bir azalt"}
+        className="grid size-8 place-items-center rounded-full active:bg-black/15"
+      >
+        {n === 1 ? <Trash2 className="size-4" aria-hidden /> : <Minus className="size-4" strokeWidth={2.6} aria-hidden />}
+      </button>
+      <span className="min-w-5 text-center text-[15px] font-bold tabular-nums" aria-live="polite">
+        {n}
+      </span>
+      <button
+        type="button"
+        onClick={() => o.add(item, 1, "")}
+        disabled={n >= MAX_QTY}
+        aria-label="Bir artır"
+        className="grid size-8 place-items-center rounded-full active:bg-black/15 disabled:opacity-40"
+      >
+        <Plus className="size-4" strokeWidth={2.6} aria-hidden />
+      </button>
     </div>
   );
 }
@@ -469,6 +447,14 @@ function CartSheet({
     [setLines],
   );
 
+  const setLineNote = useCallback(
+    (id: string, text: string) => {
+      requestId.current = null;
+      setLines((ls) => ls.map((l) => (l.item.id === id ? { ...l, note: text } : l)));
+    },
+    [setLines],
+  );
+
   async function send() {
     setSending(true);
     setError(null);
@@ -479,7 +465,7 @@ function CartSheet({
       items: lines.map((l) => ({
         menuItemId: l.item.id,
         quantity: l.quantity,
-        note: l.note || undefined,
+        note: l.note.trim() || undefined,
       })),
     }).catch(() => ({
       ok: false as const,
@@ -532,8 +518,15 @@ function CartSheet({
                       </p>
                       <p className="text-[13px] text-[var(--m-mut)] tabular-nums">
                         {formatKurus(l.item.priceKurus * l.quantity)}
-                        {l.note && <span className="ml-1.5">· {l.note}</span>}
                       </p>
+                      <input
+                        value={l.note}
+                        onChange={(e) => setLineNote(l.item.id, e.target.value)}
+                        maxLength={140}
+                        placeholder="Not ekle (ör. acısız)"
+                        aria-label={`${l.item.name} için not`}
+                        className="mt-1.5 h-8 w-full rounded-[var(--m-r-img)] border border-transparent bg-[var(--m-bg)] px-2.5 text-[13px] outline-none placeholder:text-[var(--m-mut)] focus:border-[var(--brand)]"
+                      />
                     </div>
                     <Stepper
                       value={l.quantity}

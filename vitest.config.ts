@@ -14,6 +14,8 @@ export default defineConfig({
   test: {
     env: { ...testEnv, NODE_ENV: "test" },
     globalSetup: ["tests/helpers/global-setup.ts"],
+    // Uçtan uca testleri Playwright çalıştırır (npm run test:e2e)
+    exclude: ["**/node_modules/**", "tests/e2e/**"],
     // Testler aynı veritabanını paylaşır
     fileParallelism: false,
     testTimeout: 20_000,

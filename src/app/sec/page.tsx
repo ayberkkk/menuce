@@ -3,13 +3,10 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AppHeader } from "@/components/app/app-header";
 import { requireTenant } from "@/server/auth/session";
-import { branchRolesFor, isRestaurantAdmin, staffBranchIds } from "@/server/auth/permissions";
+import { BRANCH_ROLE_LABEL, BRANCH_ROLE_PATH, branchRolesFor, isRestaurantAdmin, staffBranchIds } from "@/server/auth/permissions";
 import { withTenant } from "@/server/db/tenant";
 
 export const metadata: Metadata = { title: "Ekran seç" };
-
-const ROLE_LABEL = { WAITER: "Garson", CASHIER: "Kasa" } as const;
-const ROLE_PATH = { WAITER: "garson", CASHIER: "kasa" } as const;
 
 /** Birden fazla şube/rolü olan personel için ekran seçimi. */
 export default async function SelectPage() {
@@ -41,10 +38,10 @@ export default async function SelectPage() {
               {branchRolesFor(ctx, b.id).map((role) => (
                 <Link
                   key={role}
-                  href={`/sube/${b.id}/${ROLE_PATH[role]}`}
+                  href={`/sube/${b.id}/${BRANCH_ROLE_PATH[role]}`}
                   className="flex h-24 items-center justify-center rounded-xl border bg-card text-xl font-medium shadow-sm transition hover:bg-muted active:scale-[0.98]"
                 >
-                  {ROLE_LABEL[role]}
+                  {BRANCH_ROLE_LABEL[role]}
                 </Link>
               ))}
             </div>

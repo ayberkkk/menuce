@@ -15,7 +15,9 @@ export type BranchEventType =
   | "check.closed"
   | "availability.changed"
   | "customer_order.created"
-  | "customer_order.decided";
+  | "customer_order.decided"
+  /** Mutfak durumu değişti (hazırlanıyor / hazır / servis edildi). `s`: siparişin yeni durumu */
+  | "order.status";
 
 export interface BranchEvent {
   t: BranchEventType;
@@ -27,6 +29,8 @@ export interface BranchEvent {
   c?: string;
   /** tableId */
   m?: string;
+  /** order.status olayında yeni durum */
+  s?: "SENT" | "PREPARING" | "READY" | "SERVED";
 }
 
 /** Olayı yayınlar. `db`, işlemin kendi transaction istemcisi olmalıdır. */

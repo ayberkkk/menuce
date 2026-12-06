@@ -3,11 +3,17 @@
  *
  * - Süper yönetici: platform. Restoran verisine (sipariş, ödeme, menü) bu bağlamla girmez.
  * - Restoran yöneticisi: kendi restoranının tüm şubeleri, şubelerde tüm roller.
- * - Garson / kasa: yalnızca atandığı şube(ler).
+ * - Garson / kasa / mutfak: yalnızca atandığı şube(ler).
  */
 
-export type AppRole = "RESTAURANT_ADMIN" | "WAITER" | "CASHIER";
+export type AppRole = "RESTAURANT_ADMIN" | "WAITER" | "CASHIER" | "KITCHEN";
 export type BranchRole = Exclude<AppRole, "RESTAURANT_ADMIN">;
+
+export const BRANCH_ROLES = ["WAITER", "CASHIER", "KITCHEN"] as const satisfies readonly BranchRole[];
+
+/** Şube ekranlarının adresi (/sube/<id>/<yol>) */
+export const BRANCH_ROLE_PATH = { WAITER: "garson", CASHIER: "kasa", KITCHEN: "mutfak" } as const satisfies Record<BranchRole, string>;
+export const BRANCH_ROLE_LABEL = { WAITER: "Garson", CASHIER: "Kasa", KITCHEN: "Mutfak" } as const satisfies Record<BranchRole, string>;
 
 export interface MembershipInfo {
   branchId: string | null;
@@ -23,6 +29,8 @@ export interface AuthContext {
   restaurantId: string | null;
   restaurantName: string | null;
   memberships: MembershipInfo[];
+  /** Restoran aboneliğinin (deneme veya aylık) bittiği an; süper yöneticide ve testlerde yok. */
+  accessUntil?: Date | null;
 }
 
 /** Restorana bağlı kullanıcı bağlamı (restaurantId kesin). */
@@ -49,6 +57,11 @@ export function isTenantContext(ctx: AuthContext): ctx is TenantContext {
   return !ctx.isSuperAdmin && ctx.restaurantId !== null;
 }
 
+/** Abonelik süresi dolmuş restoran kullanıcısı: panellere giremez, /abonelik sayfasına yönlenir. */
+export function isSubscriptionExpired(ctx: AuthContext, now = new Date()): boolean {
+  return !ctx.isSuperAdmin && ctx.accessUntil != null && ctx.accessUntil <= now;
+}
+
 export function isRestaurantAdmin(ctx: AuthContext): boolean {
   return isTenantContext(ctx) && ctx.memberships.some((m) => m.role === "RESTAURANT_ADMIN");
 }
@@ -59,7 +72,7 @@ export function isRestaurantAdmin(ctx: AuthContext): boolean {
  */
 export function branchRolesFor(ctx: AuthContext, branchId: string): BranchRole[] {
   if (!isTenantContext(ctx)) return [];
-  if (isRestaurantAdmin(ctx)) return ["WAITER", "CASHIER"];
+  if (isRestaurantAdmin(ctx)) return [...BRANCH_ROLES];
   const roles = new Set<BranchRole>();
   for (const m of ctx.memberships) {
     if (m.branchId === branchId && m.role !== "RESTAURANT_ADMIN") roles.add(m.role);
@@ -81,7 +94,7 @@ export function canVoidAndDiscount(ctx: AuthContext, branchId: string): boolean 
   );
 }
 
-/** Garson/kasa olarak atandığı şubeler (yönetici hariç). */
+/** Garson/kasa/mutfak olarak atandığı şubeler (yönetici hariç). */
 export function staffBranchIds(ctx: AuthContext): string[] {
   const ids = new Set<string>();
   for (const m of ctx.memberships) {
@@ -110,7 +123,7 @@ export function homePathFor(ctx: AuthContext): string {
   if (branches.length === 1) {
     const roles = branchRolesFor(ctx, branches[0]);
     if (roles.length === 1) {
-      return `/sube/${branches[0]}/${roles[0] === "WAITER" ? "garson" : "kasa"}`;
+      return `/sube/${branches[0]}/${BRANCH_ROLE_PATH[roles[0]]}`;
     }
   }
   return "/sec";

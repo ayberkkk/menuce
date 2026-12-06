@@ -15,7 +15,7 @@ export default async function SignupPage() {
   return (
     <AuthShell
       title="Restoranınızı Menüce'ye taşıyın"
-      lead="Hesap açmak ücretsiz, kredi kartı istenmez. Birkaç dakikada ilk menünüzü kurun."
+      lead="İlk 7 gün ücretsiz, kredi kartı istenmez. Sonrasında aylık 249,99 TL; şube sınırı yok."
       below={
         <>
           Zaten hesabınız var mı? <Link href="/giris">Giriş yapın</Link>

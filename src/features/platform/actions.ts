@@ -42,3 +42,12 @@ export async function resetRestaurantAdminPasswordAction(restaurantId: string, u
     await platform.resetRestaurantAdminPassword(ctx, restaurantId, userId, password);
   });
 }
+
+export async function recordMonthlyPaymentAction(restaurantId: string) {
+  const ctx = await requireSuperAdmin();
+  return runAction(async () => {
+    await platform.recordMonthlyPayment(ctx, restaurantId);
+    revalidatePath("/platform", "layout");
+    revalidatePublicAddresses(restaurantId);
+  });
+}

@@ -17,6 +17,7 @@ export const AUDIT_LABEL: Record<AuditActionName, string> = {
   STAFF_DEACTIVATE: "Personel pasifleştirme",
   RESTAURANT_CREATE: "Restoran oluşturma",
   RESTAURANT_STATUS_CHANGE: "Restoran durumu",
+  SUBSCRIPTION_PAYMENT: "Abonelik ödemesi",
 };
 
 /** Para/iptal içeren işlemler (listede vurgulanır). */
@@ -75,5 +76,9 @@ export function describeAudit(action: AuditActionName, beforeRaw: unknown, after
       return `${str(after?.name) ?? "Restoran"} oluşturuldu${after?.source === "kayit" ? " (kayıt formundan)" : ""}`;
     case "RESTAURANT_STATUS_CHANGE":
       return after?.isActive ? "Restoran etkinleştirildi" : "Restoran pasifleştirildi";
+    case "SUBSCRIPTION_PAYMENT": {
+      const until = str(after?.paidUntil);
+      return until ? `Aylık abonelik ödemesi alındı · ${new Date(until).toLocaleDateString("tr-TR", { timeZone: "Europe/Istanbul" })} tarihine kadar` : "Aylık abonelik ödemesi alındı";
+    }
   }
 }

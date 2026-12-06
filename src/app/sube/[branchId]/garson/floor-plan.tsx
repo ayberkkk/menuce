@@ -18,7 +18,7 @@ const STATE = {
   },
   OPEN: {
     label: "Dolu",
-    card: "border-[#cfcbf7] bg-iris-soft hover:border-iris",
+    card: "border-[#ffcdb6] bg-iris-soft hover:border-iris",
     tag: "bg-iris text-white",
     dot: "bg-iris",
   },

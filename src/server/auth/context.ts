@@ -1,6 +1,7 @@
 import "server-only";
 import { withSystem } from "@/server/db/system";
 import { hashPassword, normalizeEmail, verifyPassword } from "@/lib/password";
+import { accessUntil } from "@/lib/subscription";
 import type { AuthContext } from "./permissions";
 
 // Kullanıcı yoksa da aynı sürede cevap vermek için gerçek bir hash'e karşı doğrulama yapılır
@@ -55,7 +56,7 @@ export async function loadAuthContext(
     db.user.findUnique({
       where: { id: userId },
       include: {
-        restaurant: { select: { name: true, isActive: true } },
+        restaurant: { select: { name: true, isActive: true, trialEndsAt: true, paidUntil: true } },
         memberships: {
           select: {
             branchId: true,
@@ -78,6 +79,7 @@ export async function loadAuthContext(
     isSuperAdmin: user.isSuperAdmin,
     restaurantId: user.isSuperAdmin ? null : user.restaurantId,
     restaurantName: user.restaurant?.name ?? null,
+    accessUntil: user.restaurant && !user.isSuperAdmin ? accessUntil(user.restaurant) : null,
     memberships: user.memberships
       // pasif şubedeki görevler yok sayılır
       .filter((m) => m.branchId === null || m.branch?.isActive)

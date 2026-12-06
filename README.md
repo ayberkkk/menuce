@@ -45,6 +45,32 @@ Testler gerçek PostgreSQL'e karşı çalışır. Başlarken `menuce_test` verit
 sıfırlayıp migration'ları uygular (yalnızca adı `_test` ile biten veritabanında çalışır).
 `menuce_test`, `CREATE_TEST_DB=true` ise Postgres konteyneri ilk açılışta oluşturur.
 
+### Uçtan uca testler (Playwright)
+
+```bash
+npm run test:e2e        # başsız koşu
+npm run test:e2e:ui     # adım adım izlemek için arayüz
+```
+
+Gerçek tarayıcıda ve gerçek sunucuda çalışır:
+
+- Sunucu `next build` + `next start` ile **3100** portunda, ayrı `.next-e2e` klasörüne derlenir;
+  çalışan dev sunucusuna (3000) ve dev veritabanına dokunmaz. İlk koşu derleme yüzünden ~1 dk sürer.
+- Veritabanı `.env.test`'teki `_test` veritabanıdır; her koşuda sıfırlanıp tohumlanır (`tests/e2e/seed.ts`).
+- Tarayıcı makinedeki Google Chrome'dur. Chrome yoksa `npx playwright install chromium` ile kurup
+  `E2E_CHANNEL= npm run test:e2e` ile çalıştırın.
+
+Kapsam:
+
+- `landing-seo.spec.ts`: başlık, açıklama, canonical, Open Graph görseli, JSON-LD, SSS, robots.txt, sitemap, manifest.
+- `auth.spec.ts`: hatalı şifre, oturumsuz yönlendirme, her rolün kendi ekranına inmesi, garsonun mutfak/kasaya
+  girememesi, B restoranının A'nın şube ekranlarını ve canlı olay akışını açamaması.
+- `order-flow.spec.ts`: müşteri masadaki QR'dan notlu sipariş verir → garson onaylar → müşteri onayı görür →
+  mutfak fişi **sürükleyerek** Hazırlanıyor'a alır, Hazır der → garson "Servis edildi" der → kasa nakit ödemeyi alıp
+  hesabı kapatır.
+
+Hata olursa ekran görüntüsü ve iz (trace) `test-results/` altına düşer: `npx playwright show-trace <dosya>`.
+
 ## Tenant izolasyonu: nasıl çalışır
 
 Bir restoran asla başka restoranın verisine erişemez. Üç katman:
@@ -86,6 +112,13 @@ Panel → **QR menü görünümü** (`/panel/gorunum`) sayfasında, sağdaki can
 - Kategori görselleri (menü düzenleyicide kategori başlığındaki kutudan da eklenir)
 
 Bu ayarlar restoran genelindedir. Çalışma saatleri, telefon ve Wi-Fi şube ayarlarındaki "QR menüde görünen bilgiler" bölümünden şube bazında girilir; boş bırakılan satır menüde görünmez.
+
+## Mutfak ekranı
+
+`/sube/<şube>/mutfak`: garsonun gönderdiği ve garsonun onayladığı QR siparişleri fiş olarak düşer.
+Fiş **Yeni → Hazırlanıyor → Hazır** ilerler (geri alınabilir); 10 dakikayı geçen fiş sarı, 20 dakikayı geçen kırmızı olur.
+Hazır fiş garson ekranında "Mutfakta hazır" bölümünde görünür ve ses çalar; garson masaya götürünce "Servis edildi" der.
+Personel sayfasında bir kişiye şube bazında **Mutfak** görevi verilir; yönetici her ekranı açabilir.
 
 ## Masadan QR siparişi
 
@@ -240,3 +273,17 @@ Betik onay ister, uygulamayı durdurur, veritabanını yedekteki hâline getirir
 
 Ayda bir yedeği bu şekilde denemek, yedeğin gerçekten işe yaradığını bilmenin tek yoludur.
 
+## Lisans ve isim hakkı
+
+**© 2026 ayberkk. Tüm hakları saklıdır.** Bu proje açık kaynak değildir.
+
+- Kaynak kod, belgeler ve tasarımlar ayberkk'e aittir. Yazılı izin olmadan kopyalanamaz,
+  değiştirilemez, dağıtılamaz, satılamaz ve ticari ya da ticari olmayan herhangi bir amaçla
+  kullanılamaz veya hizmet olarak sunulamaz. Depoya erişim, kullanım hakkı vermez.
+- **"Menüce" adı ve logosu** ayberkk'e aittir ve lisans kapsamında değildir; izinsiz
+  kullanılamaz, taklit edilemez, karıştırılmaya yol açacak biçimde başka bir üründe kullanılamaz.
+- Üçüncü taraf bileşenler kendi lisanslarına tabidir: npm paketleri, Geist yazı tipi
+  (`assets/fonts/NOTICE.md`), tanıtım sayfası fotoğrafları (Pexels lisansı, `public/landing/README.md`).
+
+Tam metin: [`LICENSE`](LICENSE). `package.json` içinde `"license": "UNLICENSED"` ve `"private": true`
+olduğu için paket npm'e yayımlanamaz. İzin ve lisans talepleri için hak sahibiyle iletişime geçin.

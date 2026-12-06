@@ -26,7 +26,7 @@ export function menuVars(a: Pick<PublicMenuAppearance, "primaryColor" | "accentC
   const t = THEMES[a.menuTheme] ?? THEMES.LIGHT;
   const c = CORNERS[a.menuCorners] ?? CORNERS.ROUND;
   const brand = hex(a.primaryColor, "#20242a");
-  const accent = hex(a.accentColor, "#7c74ee");
+  const accent = hex(a.accentColor, "#ff5a1f");
   return {
     "--brand": brand,
     "--brand-fg": readableTextColor(brand),

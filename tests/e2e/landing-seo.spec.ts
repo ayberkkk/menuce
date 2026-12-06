@@ -1,0 +1,52 @@
+import { expect, test } from "@playwright/test";
+
+test.describe("tanıtım sayfası ve SEO", () => {
+  test("başlık, açıklama, canonical, Open Graph ve yapısal veri", async ({ page, request }) => {
+    await page.goto("/");
+    await expect(page).toHaveTitle("Menüce · Restoranlar için QR menü ve sipariş sistemi");
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("Menünüz cepte");
+    await expect(page.locator('meta[name="description"]')).toHaveAttribute("content", /QR menü/);
+    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", /^http:\/\/localhost:3100\/?$/);
+    await expect(page.locator('meta[property="og:locale"]')).toHaveAttribute("content", "tr_TR");
+    await expect(page.locator('meta[property="og:site_name"]')).toHaveAttribute("content", "Menüce");
+    await expect(page.locator('meta[name="twitter:card"]')).toHaveAttribute("content", "summary_large_image");
+    await expect(page.locator("html")).toHaveAttribute("lang", "tr");
+
+    // Paylaşım görseli gerçekten üretiliyor
+    const og = await page.locator('meta[property="og:image"]').getAttribute("content");
+    const img = await request.get(og!);
+    expect(img.status()).toBe(200);
+    expect(img.headers()["content-type"]).toBe("image/png");
+
+    // JSON-LD: geçerli JSON, beklenen türler; SSS sayfadaki sorularla aynı
+    const raw = await page.locator('script[type="application/ld+json"]').first().textContent();
+    const graph = (JSON.parse(raw!) as { "@graph": { "@type": string; mainEntity?: unknown[]; offers?: { price: string } }[] })["@graph"];
+    expect(graph.map((g) => g["@type"])).toEqual(["Organization", "WebSite", "SoftwareApplication", "FAQPage"]);
+    expect(graph[2].offers?.price).toBe("249.99");
+    const faqCount = await page.locator("#sss details").count();
+    expect(graph[3].mainEntity).toHaveLength(faqCount);
+  });
+
+  test("SSS açılır, kayıt düğmesi kayıt sayfasına gider", async ({ page }) => {
+    await page.goto("/");
+    const first = page.locator("#sss details").first();
+    await first.locator("summary").click();
+    await expect(first).toHaveAttribute("open", "");
+    await page.getByRole("link", { name: /Ücretsiz denemeyi başlat/ }).click();
+    await expect(page).toHaveURL(/\/kayit$/);
+  });
+
+  test("robots.txt, sitemap.xml ve manifest", async ({ request }) => {
+    const robots = await (await request.get("/robots.txt")).text();
+    expect(robots).toContain("Disallow: /panel");
+    expect(robots).toContain("Disallow: /m/*/masa/");
+    expect(robots).toContain("Sitemap: http://localhost:3100/sitemap.xml");
+
+    const sitemap = await (await request.get("/sitemap.xml")).text();
+    expect(sitemap).toContain("<loc>http://localhost:3100/</loc>");
+    expect(sitemap).toContain("<loc>http://localhost:3100/kayit</loc>");
+
+    const manifest = await (await request.get("/manifest.webmanifest")).json();
+    expect(manifest).toMatchObject({ name: "Menüce", lang: "tr" });
+  });
+});

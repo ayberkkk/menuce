@@ -18,7 +18,7 @@ export default async function LoginPage() {
       lead="Yönetici, garson ve kasa hesapları buradan giriş yapar."
       below={
         <>
-          Restoranınız henüz Menüce&apos;de değil mi? <Link href="/kayit">Ücretsiz hesap oluşturun</Link>
+          Restoranınız henüz Menüce&apos;de değil mi? <Link href="/kayit">7 gün ücretsiz deneyin</Link>
         </>
       }
     >

@@ -95,7 +95,7 @@ describe("withTenant: okuma", () => {
       const restaurants = await db.restaurant.findMany();
       expect(restaurants.map((r) => r.id)).toEqual([a.restaurant.id]);
       const users = await db.user.findMany();
-      expect(users.length).toBe(3);
+      expect(users.length).toBe(4); // yönetici, garson, kasa, mutfak
       expect(users.every((u) => u.restaurantId === a.restaurant.id)).toBe(true);
       const logs = await db.auditLog.findMany();
       expect(logs.every((l) => l.restaurantId === a.restaurant.id)).toBe(true);

@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { hasBranchRole, isTenantContext } from "@/server/auth/permissions";
+import { BRANCH_ROLES, hasBranchRole, isTenantContext } from "@/server/auth/permissions";
 import { findActiveBranch, getAuthContext } from "@/server/auth/session";
 import { subscribe } from "@/server/realtime/listener";
 
@@ -10,7 +10,7 @@ const KEEPALIVE_MS = 25_000;
 const MAX_STREAM_MS = 10 * 60_000;
 
 /**
- * Şubenin canlı olayları (Server-Sent Events). Garson, kasa ve yönetici.
+ * Şubenin canlı olayları (Server-Sent Events). Garson, kasa, mutfak ve yönetici.
  * Olay yalnızca "ne değişti" bilgisidir ({t, c, m}); ekran güncel veriyi yetki kontrollü
  * sayfa/aksiyon yoluyla yeniden çeker.
  */
@@ -18,7 +18,7 @@ export async function GET(request: NextRequest, { params }: RouteContext<"/api/s
   const ctx = await getAuthContext();
   if (!ctx) return NextResponse.json({ error: "Oturum açın" }, { status: 401 });
   const { branchId } = await params;
-  if (!isTenantContext(ctx) || !hasBranchRole(ctx, branchId, ["WAITER", "CASHIER"])) {
+  if (!isTenantContext(ctx) || !hasBranchRole(ctx, branchId, [...BRANCH_ROLES])) {
     return NextResponse.json({ error: "Yetkiniz yok" }, { status: 403 });
   }
   const branch = await findActiveBranch(ctx, branchId);
@@ -39,8 +39,8 @@ export async function GET(request: NextRequest, { params }: RouteContext<"/api/s
         }
       };
       const unsubscribe = await subscribe(ctx.restaurantId, branch.id, (event) => {
-        const { t, c, m } = event as { t: string; c?: string; m?: string };
-        send(`data: ${JSON.stringify({ t, c, m })}\n\n`);
+        const { t, c, m, s } = event as { t: string; c?: string; m?: string; s?: string };
+        send(`data: ${JSON.stringify({ t, c, m, s })}\n\n`);
       });
       const ping = setInterval(() => send(`: canlı\n\n`), KEEPALIVE_MS);
       const limit = setTimeout(() => stop(), MAX_STREAM_MS);

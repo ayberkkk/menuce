@@ -43,9 +43,9 @@ describe("yetki fonksiyonları", () => {
     expect(canVoidAndDiscount(superAdmin, "b1")).toBe(false);
   });
 
-  it("restoran yöneticisi her şubede garson+kasa yetkisine sahiptir", () => {
-    expect(branchRolesFor(admin, "b1").sort()).toEqual(["CASHIER", "WAITER"]);
-    expect(branchRolesFor(admin, "herhangi").sort()).toEqual(["CASHIER", "WAITER"]);
+  it("restoran yöneticisi her şubede garson, kasa ve mutfak yetkisine sahiptir", () => {
+    expect(branchRolesFor(admin, "b1").sort()).toEqual(["CASHIER", "KITCHEN", "WAITER"]);
+    expect(branchRolesFor(admin, "herhangi").sort()).toEqual(["CASHIER", "KITCHEN", "WAITER"]);
     expect(canVoidAndDiscount(admin, "b1")).toBe(true);
   });
 

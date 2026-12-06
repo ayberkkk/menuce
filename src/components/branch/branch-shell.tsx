@@ -1,13 +1,14 @@
 "use client";
 
+import { MenuceMark } from "@/components/site/brand";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ConciergeBell, LayoutDashboard, LogOut, Wallet } from "lucide-react";
+import { ChefHat, ConciergeBell, LayoutDashboard, LogOut, Wallet } from "lucide-react";
 import { logoutAction } from "@/app/giris/actions";
 import { cn } from "@/lib/utils";
 import { LiveEvents } from "./live-events";
 
-const ICONS = { garson: ConciergeBell, kasa: Wallet } as const;
+const ICONS = { garson: ConciergeBell, kasa: Wallet, mutfak: ChefHat } as const;
 
 function initials(name: string) {
   return name
@@ -19,7 +20,7 @@ function initials(name: string) {
 }
 
 /**
- * Garson ve kasa ekranlarının çerçevesi: yönetim panelinin koyu tonunda tek bir üst çubuk
+ * Garson, kasa ve mutfak ekranlarının çerçevesi: yönetim panelinin koyu tonunda tek bir üst çubuk
  * (şube, ekran geçişi, canlı bağlantı, kullanıcı). Tablet ve telefonda dokunmaya uygun.
  */
 export function BranchShell({
@@ -45,7 +46,7 @@ export function BranchShell({
       <header className="sticky top-0 z-30 bg-sidebar text-sidebar-foreground">
         <div className="flex h-[58px] w-full items-center gap-3 px-3 sm:px-5">
           <Link href={`/sube/${branchId}/${screens[0]?.key ?? "garson"}`} className="flex min-w-0 items-center gap-2.5">
-            <span className="grid size-8 flex-none place-items-center rounded-lg bg-iris font-heading text-base font-bold text-white">M</span>
+            <MenuceMark size={32} />
             <span className="min-w-0 leading-tight">
               <strong className="block truncate font-heading text-[15px] font-bold tracking-tight text-white">{branchName}</strong>
               {restaurantName && <small className="hidden truncate text-[11px] text-[#7d8492] sm:block">{restaurantName}</small>}

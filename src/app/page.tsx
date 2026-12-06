@@ -6,6 +6,7 @@ import {
   ArrowRight,
   BarChart3,
   Building2,
+  Check,
   ConciergeBell,
   FileWarning,
   Plus,
@@ -16,16 +17,78 @@ import {
   Wallet,
 } from "lucide-react";
 import "@/components/site/site.css";
-import { SiteBrand } from "@/components/site/brand";
+import { MenuceLogo, SiteBrand } from "@/components/site/brand";
 import { Reveal } from "@/components/site/reveal";
 import { getAuthContext } from "@/server/auth/session";
 import { homePathFor } from "@/server/auth/permissions";
+import { jsonLd, SITE, siteUrl } from "@/lib/site";
 
 export const metadata: Metadata = {
-  title: { absolute: "Menüce · Restoranlar için QR menü ve sipariş sistemi" },
-  description:
-    "Müşteri QR kodu okutup güncel menüyü görür, garson siparişi tabletten gönderir, kasa anında görür ve hesabı kapatır. Tüm şubeleriniz tek panelde.",
+  title: { absolute: SITE.title },
+  description: SITE.description,
+  keywords: [...SITE.keywords],
+  alternates: { canonical: "/" },
+  robots: { index: true, follow: true, googleBot: { index: true, follow: true, "max-image-preview": "large", "max-snippet": -1 } },
+  // Sayfa düzeyindeki openGraph/twitter kök düzendekini tamamen ezer: ortak alanlar burada da yazılır
+  openGraph: { type: "website", siteName: SITE.name, locale: SITE.locale, url: "/", title: SITE.title, description: SITE.description },
+  twitter: { card: "summary_large_image", title: SITE.title, description: SITE.description },
 };
+
+/** Arama motorları için yapısal veri: kurum, site, yazılım ürünü (fiyatıyla) ve SSS. */
+function structuredData() {
+  const url = siteUrl();
+  return {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "Organization",
+        "@id": `${url}/#organization`,
+        name: SITE.name,
+        url,
+        logo: `${url}/icon.svg`,
+        slogan: SITE.slogan,
+      },
+      {
+        "@type": "WebSite",
+        "@id": `${url}/#website`,
+        url,
+        name: SITE.name,
+        inLanguage: "tr-TR",
+        publisher: { "@id": `${url}/#organization` },
+      },
+      {
+        "@type": "SoftwareApplication",
+        "@id": `${url}/#software`,
+        name: SITE.name,
+        url,
+        description: SITE.description,
+        applicationCategory: "BusinessApplication",
+        applicationSubCategory: "Restoran yönetimi, QR menü",
+        operatingSystem: "Web, iOS, Android",
+        inLanguage: "tr-TR",
+        featureList: FEATURES.map((f) => f.title),
+        offers: {
+          "@type": "Offer",
+          price: (SITE.priceKurus / 100).toFixed(2),
+          priceCurrency: "TRY",
+          url: `${url}/kayit`,
+          availability: "https://schema.org/InStock",
+          description: "7 gün ücretsiz deneme, sonra aylık plan. Şube sınırı yok.",
+        },
+        publisher: { "@id": `${url}/#organization` },
+      },
+      {
+        "@type": "FAQPage",
+        "@id": `${url}/#faq`,
+        mainEntity: FAQ.map((f) => ({
+          "@type": "Question",
+          name: f.q,
+          acceptedAnswer: { "@type": "Answer", text: f.a },
+        })),
+      },
+    ],
+  };
+}
 
 const FEATURES = [
   {
@@ -81,15 +144,15 @@ const FAQ = [
   },
   {
     q: "Birden fazla şubem var. Hepsini tek hesapla yönetebilir miyim?",
-    a: "Evet. Şubeleri, masaları ve personeli tek panelden yönetirsiniz. Menüyü şubeler arasında paylaşabilir ya da şubeye özel yapabilirsiniz; raporları tek şube veya tüm şubeler için görürsünüz.",
+    a: "Evet, ve şube sayısında sınır yok. Şubeleri, masaları ve personeli tek panelden yönetirsiniz. Menüyü şubeler arasında paylaşabilir ya da şubeye özel yapabilirsiniz; raporları tek şube veya tüm şubeler için görürsünüz.",
   },
   {
     q: "Verilerim diğer restoranlardan ayrı mı?",
     a: "Evet. Her restoranın verisi veritabanı düzeyinde ayrılmıştır; bir restoranın hesabı başka bir restoranın menüsünü, siparişini ya da raporunu göremez.",
   },
   {
-    q: "Hesap açmak ücretli mi?",
-    a: "Hesap açmak ücretsiz ve kredi kartı istenmez. Kayıttan sonra doğrudan yönetim paneline girersiniz.",
+    q: "Ne kadar ödeyeceğim?",
+    a: "İlk 7 gün tamamen ücretsiz, kredi kartı istenmez. Sonrasında tek bir plan var: aylık 249,99 TL. Şube, masa ve personel sayısında ek ücret yok. Ödemeyi havale/EFT ile alıyoruz.",
   },
 ];
 
@@ -100,6 +163,7 @@ export default async function HomePage() {
 
   return (
     <main className="lp">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(structuredData()) }} />
       <Reveal />
 
       <div className="lp-nav-wrap">
@@ -109,6 +173,7 @@ export default async function HomePage() {
             <a href="#ozellikler">Özellikler</a>
             <a href="#nasil">Nasıl çalışır</a>
             <a href="#ekranlar">Ekranlar</a>
+            <a href="#fiyat">Fiyat</a>
             <a href="#sss">SSS</a>
           </div>
           <div className="lp-nav-end">
@@ -137,7 +202,7 @@ export default async function HomePage() {
           </p>
           <div className="lp-actions">
             <Link className="lp-btn solid" href="/kayit">
-              Ücretsiz hesap oluştur <ArrowRight size={14} aria-hidden />
+              7 gün ücretsiz deneyin <ArrowRight size={14} aria-hidden />
             </Link>
             <a className="lp-btn" href="#nasil">
               <ArrowDown size={14} aria-hidden /> Nasıl çalışır
@@ -325,9 +390,45 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {/* 05 SSS */}
+      {/* 05 Fiyat */}
+      <section className="lp-sec" id="fiyat">
+        <Head
+          n="05"
+          title={<>Tek plan, <span className="dim">sürpriz yok.</span></>}
+          lead="Bir hafta ücretsiz deneyin, beğenirseniz aylık planla devam edin. Şube sayısı fiyatı değiştirmez."
+        />
+        <div className="lp-price" data-reveal>
+          <div className="lp-price-main">
+            <span className="lp-price-tag">İlk 7 gün ücretsiz</span>
+            <div className="lp-price-num">
+              <strong>249,99 TL</strong>
+              <span>/ ay</span>
+            </div>
+            <p>Taahhüt yok, şube başına ücret yok. Kredi kartı gerekmez; deneme bitince havale/EFT ile ödersiniz.</p>
+            <Link className="lp-btn solid" href="/kayit">
+              Ücretsiz denemeyi başlat <ArrowRight size={14} aria-hidden />
+            </Link>
+          </div>
+          <ul className="lp-price-list">
+            {[
+              "Şube sınırı yok",
+              "Sınırsız masa, QR kod ve personel hesabı",
+              "QR menü ve masadan sipariş",
+              "Garson, kasa ve mutfak ekranları",
+              "Raporlar ve denetim kaydı",
+              "Verileriniz restoranınıza özel ve ayrı",
+            ].map((t) => (
+              <li key={t}>
+                <Check size={16} aria-hidden /> {t}
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+
+      {/* 06 SSS */}
       <section className="lp-sec" id="sss">
-        <Head n="05" title={<>Sık sorulan <span className="dim">sorular.</span></>} />
+        <Head n="06" title={<>Sık sorulan <span className="dim">sorular.</span></>} />
         <div className="lp-faq" data-reveal>
           {FAQ.map((f) => (
             <details key={f.q}>
@@ -346,10 +447,10 @@ export default async function HomePage() {
         <h2>
           Restoranınızı bugün <span className="dim">dijitale taşıyın.</span>
         </h2>
-        <p>Hesabınızı oluşturun, ilk menünüzü dakikalar içinde kurun. Kredi kartı gerekmez.</p>
+        <p>İlk menünüzü dakikalar içinde kurun. 7 gün ücretsiz, sonra aylık 249,99 TL. Kredi kartı gerekmez.</p>
         <div className="lp-actions">
           <Link className="lp-btn solid" href="/kayit">
-            Ücretsiz hesap oluştur <ArrowRight size={14} aria-hidden />
+            7 gün ücretsiz deneyin <ArrowRight size={14} aria-hidden />
           </Link>
           <Link className="lp-btn" href="/giris">
             Giriş yap
@@ -361,13 +462,14 @@ export default async function HomePage() {
         <div className="lp-foot-grid">
           <div>
             <SiteBrand />
-            <p>Menün cebinde. Restoranlar için QR menü, garson, kasa ve rapor sistemi.</p>
+            <p>Menün cebinde. Restoranlar için QR menü, masadan sipariş, garson, mutfak, kasa ve rapor sistemi.</p>
           </div>
           <nav aria-label="Ürün">
             <p className="lp-foot-h">Ürün</p>
             <a href="#ozellikler">Özellikler</a>
             <a href="#nasil">Nasıl çalışır</a>
             <a href="#ekranlar">Ekranlar</a>
+            <a href="#fiyat">Fiyat</a>
             <a href="#sss">SSS</a>
           </nav>
           <nav aria-label="Hesap">
@@ -377,11 +479,11 @@ export default async function HomePage() {
           </nav>
         </div>
         <div className="lp-foot-bar">
-          <span>© 2026 Menüce</span>
+          <span>© 2026 ayberkk · Tüm hakları saklıdır. Menüce adı ve logosu izinsiz kullanılamaz.</span>
           <span>Türkçe · ₺ · Europe/Istanbul</span>
         </div>
         <div className="lp-wordmark" aria-hidden>
-          menüce
+          <MenuceLogo />
         </div>
       </footer>
     </main>
@@ -398,12 +500,15 @@ function Head({ n, title, lead }: { n: string; title: React.ReactNode; lead?: st
   );
 }
 
-/** Hero görseli: QR menü (telefon) + kasa ve rapor kartları. Tamamı örnek veridir. */
+/**
+ * Hero görseli: QR menü (telefon) + kasa ve rapor kartları. Tamamı örnek veridir.
+ * Fotoğraflar Pexels'ten (ücretsiz lisans): public/landing/README.md
+ */
 function HeroMock() {
   const items = [
-    { n: "Adana Kebap", d: "Zırh kıyması, közlenmiş biber ve domates", p: "₺180,00", img: "linear-gradient(135deg,#d9632b,#8c2a12)" },
-    { n: "Ezme", d: "Domates, biber, nar ekşisi", p: "₺92,50", img: "linear-gradient(135deg,#e9473a,#a3241a)" },
-    { n: "Künefe", d: "Hatay peyniri, antep fıstığı", p: "₺140,00", img: "linear-gradient(135deg,#f0b23e,#b86a12)", so: true },
+    { n: "Adana Kebap", d: "Zırh kıyması, közlenmiş biber ve domates", p: "₺180,00", img: "url(/landing/adana.webp) center/cover, #8c2a12" },
+    { n: "Ezme", d: "Domates, biber, nar ekşisi", p: "₺92,50", img: "url(/landing/ezme.webp) center/cover, #a3241a" },
+    { n: "Künefe", d: "Hatay peyniri, antep fıstığı", p: "₺140,00", img: "url(/landing/kunefe.webp) center/cover, #b86a12", so: true },
   ];
   return (
     <div className="hm" aria-label="Menüce ekranlarından örnek görünüm" role="img">

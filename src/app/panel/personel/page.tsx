@@ -9,7 +9,7 @@ import { listStaff } from "@/server/services/staff";
 
 export const metadata: Metadata = { title: "Personel" };
 
-const ROLE = { WAITER: "Garson", CASHIER: "Kasa", RESTAURANT_ADMIN: "Yönetici" } as const;
+const ROLE = { WAITER: "Garson", CASHIER: "Kasa", KITCHEN: "Mutfak", RESTAURANT_ADMIN: "Yönetici" } as const;
 
 export default async function StaffPage() {
   const ctx = await requireRestaurantAdmin();

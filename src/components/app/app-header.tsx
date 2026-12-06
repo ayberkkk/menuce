@@ -1,3 +1,4 @@
+import { MenuceLogo, MenuceMark } from "@/components/site/brand";
 import Link from "next/link";
 import { LogOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -20,8 +21,10 @@ export function AppHeader({
       <div className="flex min-w-0 items-center gap-3">
         {leading}
         <Link href="/" className="flex items-center gap-2.5" aria-label="Menüce">
-          <span className="grid size-7 place-items-center rounded-[7px] bg-foreground font-heading text-sm font-bold text-white">M</span>
-          <span className="hidden font-heading text-[15px] font-bold tracking-tight sm:inline">Menüce</span>
+          <span className="sm:hidden">
+            <MenuceMark size={26} />
+          </span>
+          <MenuceLogo height={18} className="hidden sm:block" />
         </Link>
         <span className="h-5 w-px bg-border" aria-hidden />
         <div className="min-w-0 truncate text-sm">

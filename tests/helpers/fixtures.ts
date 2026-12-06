@@ -84,11 +84,13 @@ export async function createRestaurantFixture(prefix: string) {
   const admin = await mkUser("yonetici");
   const waiter = await mkUser("garson");
   const cashier = await mkUser("kasa");
+  const kitchen = await mkUser("mutfak");
   await db.membership.createMany({
     data: [
       { restaurantId: rid, userId: admin.id, role: "RESTAURANT_ADMIN" },
       { restaurantId: rid, userId: waiter.id, branchId: branch.id, role: "WAITER" },
       { restaurantId: rid, userId: cashier.id, branchId: branch.id, role: "CASHIER" },
+      { restaurantId: rid, userId: kitchen.id, branchId: branch.id, role: "KITCHEN" },
     ],
   });
 
@@ -179,6 +181,7 @@ export async function createRestaurantFixture(prefix: string) {
     admin,
     waiter,
     cashier,
+    kitchen,
     override,
     check,
     order,

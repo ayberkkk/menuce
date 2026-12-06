@@ -7,6 +7,7 @@ import { loadAuthContext } from "./context";
 import {
   hasBranchRole,
   isRestaurantAdmin,
+  isSubscriptionExpired,
   isTenantContext,
   type AuthContext,
   type BranchRole,
@@ -39,7 +40,15 @@ export async function requireSuperAdmin(): Promise<AuthContext> {
   return ctx;
 }
 
+/** Restoran kullanıcısı; aboneliği (deneme veya aylık) bittiyse paneller yerine /abonelik açılır. */
 export async function requireTenant(): Promise<TenantContext> {
+  const ctx = await requireTenantAnyStatus();
+  if (isSubscriptionExpired(ctx)) redirect("/abonelik");
+  return ctx;
+}
+
+/** Abonelik durumuna bakmadan restoran kullanıcısı (yalnızca /abonelik sayfası için). */
+export async function requireTenantAnyStatus(): Promise<TenantContext> {
   const ctx = await requireAuth();
   if (!isTenantContext(ctx)) redirect("/yetkisiz");
   return ctx;

@@ -57,6 +57,7 @@ describe("personel", () => {
       branchId: a.branch.id,
       waiter: true,
       cashier: true,
+      kitchen: false,
       canVoidAndDiscount: true,
     });
     expect(await ownerDb.auditLog.count({ where: { action: "STAFF_CREATE", entityId: u.id } })).toBe(1);

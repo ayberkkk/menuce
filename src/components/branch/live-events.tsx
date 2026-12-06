@@ -8,6 +8,8 @@ export interface LiveEvent {
   t: string;
   c?: string;
   m?: string;
+  /** order.status olayında siparişin yeni durumu */
+  s?: string;
 }
 
 export const LIVE_EVENT = "menuce:olay";

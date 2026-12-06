@@ -1,5 +1,6 @@
 "use client";
 
+import { MenuceLogo } from "@/components/site/brand";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -117,10 +118,9 @@ export function AdminShell({
       >
         <div className="flex items-start justify-between">
           <Link href={groups[0]?.items[0]?.href ?? "/"} className="flex items-center gap-3 px-2 pb-6 text-white">
-            <span className="grid size-8 place-items-center rounded-lg bg-iris font-heading text-base font-bold">M</span>
             <span className="min-w-0">
-              <strong className="block font-heading text-[15px] font-bold tracking-tight">Menüce</strong>
-              <small className="block font-mono text-[9px] tracking-[0.14em] text-[#6f7685]">{product}</small>
+              <MenuceLogo height={20} />
+              <small className="mt-1.5 block font-mono text-[9px] tracking-[0.14em] text-[#6f7685]">{product}</small>
             </span>
           </Link>
           <button

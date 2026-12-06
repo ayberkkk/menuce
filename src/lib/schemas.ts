@@ -139,11 +139,16 @@ export const tableUpdateSchema = z.object({
   isActive: z.boolean().optional(),
 });
 
+// ── Mutfak ──
+const kitchenStatus = z.enum(["SENT", "PREPARING", "READY", "SERVED"]);
+export const kitchenStatusSchema = z.object({ orderId: id, from: kitchenStatus, to: kitchenStatus });
+
 // ── Personel ──
 export const assignmentSchema = z.object({
   branchId: id,
   waiter: z.boolean(),
   cashier: z.boolean(),
+  kitchen: z.boolean().default(false),
   canVoidAndDiscount: z.boolean().default(false),
 });
 const staffBase = z.object({
@@ -152,13 +157,13 @@ const staffBase = z.object({
   isAdmin: z.boolean().default(false),
   assignments: z.array(assignmentSchema).max(100).default([]),
 });
-const hasSomeRole = (v: { isAdmin: boolean; assignments: { waiter: boolean; cashier: boolean }[] }) =>
-  v.isAdmin || v.assignments.some((a) => a.waiter || a.cashier);
+const hasSomeRole = (v: { isAdmin: boolean; assignments: { waiter: boolean; cashier: boolean; kitchen: boolean }[] }) =>
+  v.isAdmin || v.assignments.some((a) => a.waiter || a.cashier || a.kitchen);
 export const staffCreateSchema = staffBase
   .extend({ password: passwordSchema })
-  .refine(hasSomeRole, { message: "En az bir görev seçin (yönetici, garson veya kasa)", path: ["assignments"] });
+  .refine(hasSomeRole, { message: "En az bir görev seçin (yönetici, garson, kasa veya mutfak)", path: ["assignments"] });
 export const staffUpdateSchema = staffBase.refine(hasSomeRole, {
-  message: "En az bir görev seçin (yönetici, garson veya kasa)",
+  message: "En az bir görev seçin (yönetici, garson, kasa veya mutfak)",
   path: ["assignments"],
 });
 
@@ -339,6 +344,7 @@ export const AUDIT_ACTIONS = [
   "STAFF_DEACTIVATE",
   "RESTAURANT_CREATE",
   "RESTAURANT_STATUS_CHANGE",
+  "SUBSCRIPTION_PAYMENT",
 ] as const;
 
 export const auditFilterSchema = z

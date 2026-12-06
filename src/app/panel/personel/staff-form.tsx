@@ -16,6 +16,7 @@ interface Assignment {
   branchId: string;
   waiter: boolean;
   cashier: boolean;
+  kitchen: boolean;
   canVoidAndDiscount: boolean;
 }
 
@@ -50,6 +51,7 @@ export function StaffForm({
           branchId: b.id,
           waiter: false,
           cashier: false,
+          kitchen: false,
           canVoidAndDiscount: false,
         },
       ]),
@@ -68,7 +70,7 @@ export function StaffForm({
   function submit(e: React.FormEvent) {
     e.preventDefault();
     setErrors({});
-    const list = Object.values(assignments).filter((a) => a.waiter || a.cashier);
+    const list = Object.values(assignments).filter((a) => a.waiter || a.cashier || a.kitchen);
     const data = { name, email, isAdmin, assignments: list };
     if (initial?.id) {
       run(() => updateStaffAction(initial.id!, data), {
@@ -129,8 +131,8 @@ export function StaffForm({
         <CardHeader>
           <CardTitle>Görevler</CardTitle>
           <CardDescription>
-            Yönetici tüm şubeleri yönetir. Garson ve kasa yalnızca atandıkları şubede çalışır; bir kişi aynı şubede hem
-            garson hem kasa olabilir.
+            Yönetici tüm şubeleri yönetir. Garson, kasa ve mutfak yalnızca atandıkları şubede çalışır; bir kişi aynı
+            şubede birden fazla görev alabilir.
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
@@ -159,6 +161,10 @@ export function StaffForm({
                   <label className="flex min-h-10 items-center gap-2">
                     <Checkbox checked={a.cashier} onCheckedChange={(v) => patch(b.id, { cashier: !!v })} />
                     Kasa
+                  </label>
+                  <label className="flex min-h-10 items-center gap-2">
+                    <Checkbox checked={a.kitchen} onCheckedChange={(v) => patch(b.id, { kitchen: !!v })} />
+                    Mutfak
                   </label>
                   <label className={`flex min-h-10 items-center gap-2 ${a.cashier ? "" : "opacity-40"}`}>
                     <Checkbox

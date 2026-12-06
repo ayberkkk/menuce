@@ -3,8 +3,20 @@
 import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { ConfirmAction } from "@/components/app/confirm-action";
@@ -36,19 +48,34 @@ export function RestaurantAdminTools({
   const { pending, run } = useServerAction();
   const [resetFor, setResetFor] = useState<Admin | null>(null);
   const [password, setPassword] = useState("");
-  const [newAdmin, setNewAdmin] = useState({ name: "", email: "", password: "" });
+  const [newAdmin, setNewAdmin] = useState({
+    name: "",
+    email: "",
+    password: "",
+  });
 
   return (
     <>
       <Card>
         <CardHeader>
           <CardTitle>Durum</CardTitle>
-          <CardDescription>Pasif restoranın tüm kullanıcılarının oturumu kapanır ve QR menüsü gösterilmez.</CardDescription>
+          <CardDescription>
+            Pasif restoranın tüm kullanıcılarının oturumu kapanır ve QR menüsü
+            gösterilmez.
+          </CardDescription>
         </CardHeader>
         <CardContent>
           <ConfirmAction
-            title={isActive ? "Restoran pasife alınsın mı?" : "Restoran aktif edilsin mi?"}
-            description={isActive ? "Restoranın tüm personeli ve yöneticileri hemen sistemden çıkarılır." : undefined}
+            title={
+              isActive
+                ? "Restoran pasife alınsın mı?"
+                : "Restoran aktif edilsin mi?"
+            }
+            description={
+              isActive
+                ? "Restoranın tüm personeli ve yöneticileri hemen sistemden çıkarılır."
+                : undefined
+            }
             confirmLabel={isActive ? "Pasife al" : "Aktif et"}
             destructive={isActive}
             pending={pending}
@@ -59,8 +86,14 @@ export function RestaurantAdminTools({
             }
             trigger={(open) => (
               <label className="flex items-center justify-between gap-3">
-                <span className="font-medium">{isActive ? "Restoran aktif" : "Restoran pasif"}</span>
-                <Switch checked={isActive} onCheckedChange={open} disabled={pending} />
+                <span className="font-medium">
+                  {isActive ? "Restoran aktif" : "Restoran pasif"}
+                </span>
+                <Switch
+                  checked={isActive}
+                  onCheckedChange={open}
+                  disabled={pending}
+                />
               </label>
             )}
           />
@@ -82,7 +115,10 @@ export function RestaurantAdminTools({
                   </div>
                   <div className="text-sm text-muted-foreground">{a.email}</div>
                 </div>
-                <Button variant="outline" onClick={() => (setPassword(""), setResetFor(a))}>
+                <Button
+                  variant="outline"
+                  onClick={() => (setPassword(""), setResetFor(a))}
+                >
                   Şifre sıfırla
                 </Button>
               </div>
@@ -94,7 +130,8 @@ export function RestaurantAdminTools({
               e.preventDefault();
               run(() => addRestaurantAdminAction(restaurantId, newAdmin), {
                 success: "Yönetici eklendi",
-                onSuccess: () => setNewAdmin({ name: "", email: "", password: "" }),
+                onSuccess: () =>
+                  setNewAdmin({ name: "", email: "", password: "" }),
               });
             }}
           >
@@ -102,7 +139,9 @@ export function RestaurantAdminTools({
               <Input
                 id="na-name"
                 value={newAdmin.name}
-                onChange={(e) => setNewAdmin((c) => ({ ...c, name: e.target.value }))}
+                onChange={(e) =>
+                  setNewAdmin((c) => ({ ...c, name: e.target.value }))
+                }
                 required
               />
             </Field>
@@ -111,7 +150,9 @@ export function RestaurantAdminTools({
                 id="na-email"
                 type="email"
                 value={newAdmin.email}
-                onChange={(e) => setNewAdmin((c) => ({ ...c, email: e.target.value }))}
+                onChange={(e) =>
+                  setNewAdmin((c) => ({ ...c, email: e.target.value }))
+                }
                 autoComplete="off"
                 required
               />
@@ -121,7 +162,9 @@ export function RestaurantAdminTools({
                 id="na-pw"
                 type="text"
                 value={newAdmin.password}
-                onChange={(e) => setNewAdmin((c) => ({ ...c, password: e.target.value }))}
+                onChange={(e) =>
+                  setNewAdmin((c) => ({ ...c, password: e.target.value }))
+                }
                 autoComplete="new-password"
                 minLength={MIN_PASSWORD_LENGTH}
                 required
@@ -134,7 +177,10 @@ export function RestaurantAdminTools({
         </CardContent>
       </Card>
 
-      <Dialog open={resetFor !== null} onOpenChange={(o) => !o && setResetFor(null)}>
+      <Dialog
+        open={resetFor !== null}
+        onOpenChange={(o) => !o && setResetFor(null)}
+      >
         <DialogContent>
           <DialogHeader>
             <DialogTitle>{resetFor?.name} için yeni şifre</DialogTitle>
@@ -144,13 +190,25 @@ export function RestaurantAdminTools({
             onSubmit={(e) => {
               e.preventDefault();
               if (!resetFor) return;
-              run(() => resetRestaurantAdminPasswordAction(restaurantId, resetFor.id, password), {
-                success: "Şifre değiştirildi",
-                onSuccess: () => setResetFor(null),
-              });
+              run(
+                () =>
+                  resetRestaurantAdminPasswordAction(
+                    restaurantId,
+                    resetFor.id,
+                    password,
+                  ),
+                {
+                  success: "Şifre değiştirildi",
+                  onSuccess: () => setResetFor(null),
+                },
+              );
             }}
           >
-            <Field label="Yeni şifre" htmlFor="rs-pw" hint={`En az ${MIN_PASSWORD_LENGTH} karakter`}>
+            <Field
+              label="Yeni şifre"
+              htmlFor="rs-pw"
+              hint={`En az ${MIN_PASSWORD_LENGTH} karakter`}
+            >
               <Input
                 id="rs-pw"
                 type="text"

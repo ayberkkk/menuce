@@ -22,6 +22,7 @@ enum Role {
   RESTAURANT_ADMIN // restoran yöneticisi (branchId = null)
   WAITER // garson (branchId zorunlu)
   CASHIER // kasa (branchId zorunlu)
+  KITCHEN // mutfak ekranı (branchId zorunlu)
 }
 
 model User {
@@ -77,6 +78,10 @@ model Restaurant {
   menuTheme    MenuTheme   @default(LIGHT)
   menuLayout   MenuLayout  @default(LIST)
   menuCorners  MenuCorners @default(ROUND)
+  // Abonelik: kayıtta 7 gün deneme, sonra aylık ücret (elle onaylanır). Erişim = max(trialEndsAt, paidUntil).
+  // Varsayılan yalnızca eski kayıtlar ve testler için; kod TRIAL_DAYS ile kendisi yazar (src/lib/subscription.ts).
+  trialEndsAt  DateTime    @default(dbgenerated("(now() + '7 days'::interval)"))
+  paidUntil    DateTime?
   createdAt    DateTime    @default(now())
   updatedAt    DateTime    @updatedAt
 
@@ -273,8 +278,10 @@ enum OrderSource {
 }
 
 enum OrderStatus {
-  SENT // kasaya gönderildi
-  // ileride mutfak ekranı: PREPARING, READY, SERVED
+  SENT // gönderildi: kasada hesaba yazıldı, mutfakta "Yeni"
+  PREPARING // mutfak hazırlıyor
+  READY // mutfak hazır dedi, garson alacak
+  SERVED // garson masaya götürdü
 }
 
 model Order {
@@ -288,6 +295,10 @@ model Order {
   // Garson cihazının ürettiği istek kimliği: aynı gönderim tekrar gelirse ikinci sipariş yazılmaz
   clientRequestId String?
   createdAt       DateTime    @default(now())
+  // Mutfak akışı zamanları (durum geri alınırsa sıfırlanır)
+  preparingAt     DateTime?
+  readyAt         DateTime?
+  servedAt        DateTime?
   check           Check       @relation(fields: [checkId, restaurantId], references: [id, restaurantId])
   items           OrderItem[]
 
@@ -295,6 +306,7 @@ model Order {
   @@unique([restaurantId, clientRequestId])
   @@index([branchId, createdAt])
   @@index([restaurantId, createdAt])
+  @@index([branchId, status])
 }
 
 model OrderItem {
@@ -378,6 +390,7 @@ enum AuditAction {
   STAFF_DEACTIVATE
   RESTAURANT_CREATE
   RESTAURANT_STATUS_CHANGE
+  SUBSCRIPTION_PAYMENT
 }
 
 model AuditLog {
