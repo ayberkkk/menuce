@@ -52,6 +52,11 @@ services:
       PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-}
       AUTH_TRUST_HOST: "true"
       UPLOAD_DIR: /data/uploads
+      # E-posta (Resend) ve abonelik ödeme bilgisi; boşsa e-posta gönderilmez
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      MAIL_FROM: ${MAIL_FROM:-Menüce <bildirim@menuce.wutify.com>}
+      MENUCE_NOTIFY_EMAIL: ${MENUCE_NOTIFY_EMAIL:-}
+      MENUCE_PAYMENT_INFO: ${MENUCE_PAYMENT_INFO:-}
       TZ: Europe/Istanbul
     volumes:
       - uploads:/data/uploads

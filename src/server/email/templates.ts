@@ -12,29 +12,78 @@ export function escapeHtml(s: string): string {
 const dateFmt = new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Istanbul" });
 const dateTimeFmt = new Intl.DateTimeFormat("tr-TR", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Istanbul" });
 
-function layout(title: string, body: string, footer = "Menüce · Menün cebinde"): string {
-  return `<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${escapeHtml(title)}</title></head>
-<body style="margin:0;background:#f4f4f6;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#14161b">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="padding:32px 12px"><tr><td align="center">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#fff;border-radius:14px;border:1px solid #e7e7ec">
-<tr><td style="padding:22px 28px;border-bottom:1px solid #efeff3;font-size:18px;font-weight:700;letter-spacing:-.3px">
-<span style="display:inline-block;width:26px;height:26px;line-height:26px;text-align:center;border-radius:7px;background:#7c74ee;color:#fff;font-size:15px;margin-right:8px">M</span>Menüce</td></tr>
-<tr><td style="padding:26px 28px;font-size:15px;line-height:1.6">${body}</td></tr>
-<tr><td style="padding:16px 28px;border-top:1px solid #efeff3;font-size:12px;color:#8a8f99">${escapeHtml(footer)}</td></tr>
+const C = {
+  ink: "#0a0a0b",
+  mut: "#5b6370",
+  line: "#ececef",
+  soft: "#f6f6f7",
+  acc: "#ff5a1f",
+  accSoft: "#fff1ea",
+  font: "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif",
+};
+
+/** Bağlantılarda kullanılan site adresi. */
+function siteBase(): string {
+  const raw = process.env.PUBLIC_BASE_URL ?? "";
+  return (raw.startsWith("https://") ? raw : "https://menuce.wutify.com").replace(/\/+$/, "");
+}
+
+/**
+ * Logo görsel değil, metin: görselleri engelleyen istemcilerde ve site yayında değilken de görünür.
+ * Turuncu "M" yayı markanın simgesini, beyaz yazı kelime markasını taşır.
+ */
+const LOGO = `<table role="presentation" cellpadding="0" cellspacing="0"><tr>
+<td style="width:30px;height:30px;border-radius:9px;background:${C.acc};color:#fff;font-weight:900;font-size:17px;text-align:center;line-height:30px">M</td>
+<td style="padding-left:10px;color:#fff;font-size:21px;font-weight:800;letter-spacing:-.6px">Menüce</td>
+</tr></table>`;
+
+/**
+ * Ortak kabuk: koyu üst bant + logo, beyaz kart, alt bilgi. `preheader` gelen kutusunda konu
+ * satırının yanında görünen önizleme metnidir (gövdede gizli).
+ */
+function layout(p: { title: string; preheader: string; body: string; footer?: string }): string {
+  const footer = p.footer ?? "Menüce · Restoranlar için QR menü ve sipariş sistemi";
+  return `<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>${escapeHtml(p.title)}</title></head>
+<body style="margin:0;padding:0;background:${C.soft};font-family:${C.font};color:${C.ink};-webkit-font-smoothing:antialiased">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0">${escapeHtml(p.preheader)}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${C.soft}"><tr><td align="center" style="padding:28px 12px 40px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:580px">
+<tr><td style="background:${C.ink};border-radius:18px 18px 0 0;padding:22px 30px">
+${LOGO}
+</td></tr>
+<tr><td style="height:4px;background:${C.acc};line-height:4px;font-size:0">&nbsp;</td></tr>
+<tr><td style="background:#fff;border:1px solid ${C.line};border-top:0;border-radius:0 0 18px 18px;padding:30px 30px 32px;font-size:15px;line-height:1.6">${p.body}</td></tr>
+<tr><td style="padding:18px 8px 0;text-align:center;font-size:12px;line-height:1.6;color:#8a8f99">${escapeHtml(footer)}<br><a href="${siteBase()}" style="color:#8a8f99">menuce.wutify.com</a></td></tr>
 </table></td></tr></table></body></html>`;
 }
 
+function eyebrow(text: string): string {
+  return `<p style="margin:0 0 6px;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:${C.acc}">${escapeHtml(text)}</p>`;
+}
+
+function heading(text: string): string {
+  return `<h1 style="margin:0 0 10px;font-size:24px;line-height:1.25;letter-spacing:-.6px;font-weight:800">${escapeHtml(text)}</h1>`;
+}
+
 function rows(pairs: [string, string][]): string {
-  return `<table role="presentation" cellpadding="0" cellspacing="0" style="width:100%;margin:14px 0;font-size:14px">${pairs
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:18px 0 0;border:1px solid ${C.line};border-radius:12px;border-collapse:separate;font-size:14px">${pairs
     .map(
-      ([k, v]) =>
-        `<tr><td style="padding:7px 0;color:#6b7180;width:140px;vertical-align:top">${escapeHtml(k)}</td><td style="padding:7px 0;font-weight:600">${escapeHtml(v)}</td></tr>`,
+      ([k, v], i) =>
+        `<tr><td style="padding:11px 16px;color:${C.mut};width:130px;vertical-align:top;${i ? `border-top:1px solid ${C.line};` : ""}">${escapeHtml(k)}</td><td style="padding:11px 16px;font-weight:600;${i ? `border-top:1px solid ${C.line};` : ""}">${escapeHtml(v)}</td></tr>`,
     )
     .join("")}</table>`;
 }
 
-function button(href: string, label: string): string {
-  return `<p style="margin:22px 0 4px"><a href="${escapeHtml(href)}" style="display:inline-block;background:#14161b;color:#fff;text-decoration:none;padding:12px 20px;border-radius:10px;font-weight:600">${escapeHtml(label)}</a></p>`;
+function button(href: string, label: string, kind: "solid" | "ghost" = "solid"): string {
+  const style =
+    kind === "solid"
+      ? `background:${C.ink};color:#fff;border:1px solid ${C.ink}`
+      : `background:#fff;color:${C.ink};border:1px solid #d6d7dc`;
+  return `<a href="${escapeHtml(href)}" style="display:inline-block;${style};text-decoration:none;padding:12px 22px;border-radius:999px;font-weight:700;font-size:14px;margin:0 8px 8px 0">${escapeHtml(label)}</a>`;
+}
+
+function buttons(...html: string[]): string {
+  return `<div style="margin:24px 0 0">${html.join("")}</div>`;
 }
 
 /** Platform sahibine: yeni restoran kaydoldu. */
@@ -59,12 +108,13 @@ export function newSignupEmail(p: {
   ];
   return {
     subject: `Yeni kayıt: ${p.restaurantName}`,
-    html: layout(
-      "Yeni restoran kaydı",
-      `<h1 style="margin:0 0 6px;font-size:21px;letter-spacing:-.4px">Yeni restoran kaydoldu 🎉</h1>
-<p style="margin:0;color:#4b5060">7 günlük deneme başladı. Yanıtla diyerek yöneticiye doğrudan yazabilirsiniz.</p>
-${rows(pairs)}${button(link, "Platform panelinde aç")}`,
-    ),
+    html: layout({
+      title: "Yeni restoran kaydı",
+      preheader: `${p.restaurantName} kaydoldu, 7 günlük deneme başladı.`,
+      body: `${eyebrow("Yeni kayıt")}${heading(`${p.restaurantName} aramıza katıldı`)}
+<p style="margin:0;color:${C.mut}">7 günlük ücretsiz deneme başladı. Bu e-postayı yanıtlarsanız doğrudan yöneticiye yazarsınız.</p>
+${rows(pairs)}${buttons(button(link, "Platform panelinde aç"), button(`mailto:${p.adminEmail}`, "Yöneticiye yaz", "ghost"))}`,
+    }),
     text: `Yeni restoran kaydoldu\n\n${pairs.map(([k, v]) => `${k}: ${v}`).join("\n")}\n\n${link}`,
     replyTo: p.adminEmail,
   };
@@ -72,31 +122,53 @@ ${rows(pairs)}${button(link, "Platform panelinde aç")}`,
 
 /** Kaydolan restoran yöneticisine: hoş geldin ve ilk adımlar. */
 export function welcomeEmail(p: { name: string; restaurantName: string; trialEndsAt: Date; baseUrl: string }) {
-  const steps = [
-    "Menünüze kategori ve ürünleri ekleyin (fotoğraf, fiyat, alerjen).",
-    "Şube ve masalarınızı oluşturun, masa QR kodlarını yazdırın.",
-    "Personel ekleyin: garson, kasa ve mutfak hesapları.",
+  const steps: [string, string][] = [
+    ["Menünüzü kurun", "Kategori ve ürünleri ekleyin: fotoğraf, fiyat, alerjen."],
+    ["Masaları hazırlayın", "Şube ve masaları oluşturun, masa QR kodlarını yazdırın."],
+    ["Ekibinizi ekleyin", "Garson, kasa ve mutfak hesaplarını açın."],
   ];
   const end = dateFmt.format(p.trialEndsAt);
+  const stepHtml = steps
+    .map(
+      ([t, d], i) => `<tr><td style="width:40px;vertical-align:top;padding:10px 0">
+<div style="width:28px;height:28px;line-height:28px;border-radius:999px;background:${C.accSoft};color:${C.acc};font-weight:800;font-size:13px;text-align:center">${i + 1}</div></td>
+<td style="padding:10px 0;vertical-align:top"><div style="font-weight:700">${escapeHtml(t)}</div><div style="color:${C.mut};font-size:14px">${escapeHtml(d)}</div></td></tr>`,
+    )
+    .join("");
   return {
     subject: `Menüce'ye hoş geldiniz, ${p.restaurantName}`,
-    html: layout(
-      "Menüce'ye hoş geldiniz",
-      `<h1 style="margin:0 0 6px;font-size:21px;letter-spacing:-.4px">Hoş geldiniz, ${escapeHtml(p.name)}!</h1>
-<p style="margin:0 0 14px;color:#4b5060"><b>${escapeHtml(p.restaurantName)}</b> hesabınız hazır. Ücretsiz deneme süreniz <b>${escapeHtml(end)}</b> tarihine kadar sürer; kredi kartı gerekmez.</p>
-<p style="margin:0 0 6px;font-weight:600">Üç adımda başlayın</p>
-<ol style="margin:0;padding-left:20px;color:#2b2f38">${steps.map((s) => `<li style="margin:4px 0">${escapeHtml(s)}</li>`).join("")}</ol>
-${button(`${p.baseUrl}/panel`, "Panele git")}
-<p style="margin:18px 0 0;font-size:13px;color:#6b7180">Sorunuz olursa bu e-postayı yanıtlamanız yeterli.</p>`,
-    ),
+    html: layout({
+      title: "Menüce'ye hoş geldiniz",
+      preheader: `Ücretsiz deneme ${end} tarihine kadar. Üç adımda başlayın.`,
+      body: `${eyebrow("Hoş geldiniz")}${heading(`Merhaba ${p.name}, hesabınız hazır`)}
+<p style="margin:0;color:${C.mut}"><b style="color:${C.ink}">${escapeHtml(p.restaurantName)}</b> için ücretsiz deneme süreniz <b style="color:${C.ink}">${escapeHtml(end)}</b> tarihine kadar sürer. Kredi kartı gerekmez.</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:20px 0 0;border-top:1px solid ${C.line}">${stepHtml}</table>
+${buttons(button(`${p.baseUrl}/panel`, "Panele git"))}
+<p style="margin:14px 0 0;font-size:13px;color:${C.mut}">Takıldığınız bir yer olursa bu e-postayı yanıtlamanız yeterli.</p>`,
+    }),
     text: `Hoş geldiniz, ${p.name}!\n\n${p.restaurantName} hesabınız hazır. Ücretsiz deneme ${end} tarihine kadar sürer.\n\n${steps
-      .map((s, i) => `${i + 1}. ${s}`)
+      .map(([t, d], i) => `${i + 1}. ${t}: ${d}`)
       .join("\n")}\n\nPanel: ${p.baseUrl}/panel`,
   };
 }
 
 /** Platform sahibine: tanıtım sayfasındaki iletişim formu. Yanıtla → doğrudan gönderene gider. */
 export function contactEmail(p: { name: string; email: string; phone?: string; restaurant?: string; message: string; at: Date }) {
+  const initial = (p.name.trim()[0] ?? "?").toLocaleUpperCase("tr-TR");
+  const subjectLine = `İletişim formu: ${p.name}${p.restaurant ? ` (${p.restaurant})` : ""}`;
+  const contactLines = [
+    `<a href="mailto:${escapeHtml(p.email)}" style="color:${C.ink};text-decoration:none">${escapeHtml(p.email)}</a>`,
+    ...(p.phone ? [`<a href="tel:${escapeHtml(p.phone.replace(/[^0-9+]/g, ""))}" style="color:${C.ink};text-decoration:none">${escapeHtml(p.phone)}</a>`] : []),
+  ].join(`<span style="color:#c4c6cc">&nbsp;·&nbsp;</span>`);
+  const sender = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:20px 0 0;background:${C.soft};border-radius:14px">
+<tr><td style="width:64px;padding:16px 0 16px 16px;vertical-align:top">
+<div style="width:44px;height:44px;line-height:44px;border-radius:999px;background:${C.acc};color:#fff;font-weight:800;font-size:18px;text-align:center">${escapeHtml(initial)}</div></td>
+<td style="padding:16px 16px 16px 4px;vertical-align:top">
+<div style="font-weight:800;font-size:16px">${escapeHtml(p.name)}</div>
+${p.restaurant ? `<div style="color:${C.mut};font-size:14px">${escapeHtml(p.restaurant)}</div>` : ""}
+<div style="font-size:14px;margin-top:4px">${contactLines}</div></td></tr></table>`;
+  const message = `<div style="margin:18px 0 0;border-left:3px solid ${C.acc};padding:4px 0 4px 16px;white-space:pre-wrap;font-size:15px;line-height:1.65">${escapeHtml(p.message)}</div>`;
+  const reply = `mailto:${p.email}?subject=${encodeURIComponent("Menüce: mesajınız hakkında")}`;
   const pairs: [string, string][] = [
     ["Ad", p.name],
     ["E-posta", p.email],
@@ -105,14 +177,17 @@ export function contactEmail(p: { name: string; email: string; phone?: string; r
     ["Zaman", dateTimeFmt.format(p.at)],
   ];
   return {
-    subject: `İletişim formu: ${p.name}${p.restaurant ? ` (${p.restaurant})` : ""}`,
-    html: layout(
-      "İletişim formu",
-      `<h1 style="margin:0 0 6px;font-size:21px;letter-spacing:-.4px">Yeni mesaj</h1>
-${rows(pairs)}
-<div style="white-space:pre-wrap;background:#f6f6f9;border-radius:10px;padding:14px 16px;font-size:14px">${escapeHtml(p.message)}</div>
-<p style="margin:16px 0 0;font-size:13px;color:#6b7180">Yanıtla dediğinizde e-posta doğrudan ${escapeHtml(p.email)} adresine gider.</p>`,
-    ),
+    subject: subjectLine,
+    html: layout({
+      title: "İletişim formu",
+      preheader: p.message.slice(0, 120),
+      body: `${eyebrow("İletişim formu")}${heading("Yeni bir mesajınız var")}
+<p style="margin:0;color:${C.mut};font-size:14px">${escapeHtml(dateTimeFmt.format(p.at))} · menuce.wutify.com</p>
+${sender}${message}
+${buttons(button(reply, "Yanıtla"), ...(p.phone ? [button(`tel:${p.phone.replace(/[^0-9+]/g, "")}`, "Ara", "ghost")] : []))}
+<p style="margin:10px 0 0;font-size:13px;color:${C.mut}">Bu e-postayı doğrudan yanıtlarsanız da cevabınız ${escapeHtml(p.email)} adresine gider.</p>`,
+      footer: "Bu mesaj Menüce tanıtım sayfasındaki iletişim formundan gönderildi.",
+    }),
     text: `${pairs.map(([k, v]) => `${k}: ${v}`).join("\n")}\n\n${p.message}`,
     replyTo: p.email,
   };
