@@ -361,3 +361,23 @@ export const auditFilterSchema = z
     message: `En fazla ${MAX_REPORT_DAYS} günlük aralık seçilebilir`,
     path: ["to"],
   });
+
+/** Tanıtım sayfası iletişim formu */
+export const contactSchema = z.object({
+  name: z.string().trim().min(2, "Adınızı yazın").max(80, "En fazla 80 karakter"),
+  email: emailSchema,
+  phone: z
+    .string()
+    .trim()
+    .max(30, "En fazla 30 karakter")
+    .regex(/^[0-9+()\s-]*$/, "Geçerli bir telefon yazın")
+    .optional()
+    .transform((v) => v || undefined),
+  restaurant: z
+    .string()
+    .trim()
+    .max(80, "En fazla 80 karakter")
+    .optional()
+    .transform((v) => v || undefined),
+  message: z.string().trim().min(10, "Mesajınız en az 10 karakter olmalı").max(2000, "En fazla 2000 karakter"),
+});

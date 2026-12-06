@@ -36,6 +36,19 @@ test.describe("tanıtım sayfası ve SEO", () => {
     await expect(page).toHaveURL(/\/kayit$/);
   });
 
+  test("iletişim formu alanları doğrular, yazılanı korur", async ({ page }) => {
+    await page.goto("/#iletisim");
+    const form = page.locator("#iletisim form");
+    await form.getByLabel("Adınız").fill("A");
+    await form.getByLabel("E-posta").fill("gecersiz");
+    await form.getByLabel("Mesajınız").fill("kısa");
+    await form.getByRole("button", { name: "Mesajı gönder" }).click();
+    await expect(form.getByText("Adınızı yazın")).toBeVisible();
+    await expect(form.getByText("Geçerli bir e-posta adresi girin")).toBeVisible();
+    await expect(form.getByText("Mesajınız en az 10 karakter olmalı")).toBeVisible();
+    await expect(form.getByLabel("Mesajınız")).toHaveValue("kısa");
+  });
+
   test("robots.txt, sitemap.xml ve manifest", async ({ request }) => {
     const robots = await (await request.get("/robots.txt")).text();
     expect(robots).toContain("Disallow: /panel");

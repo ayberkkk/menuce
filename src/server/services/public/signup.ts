@@ -17,6 +17,7 @@ import { writeAudit } from "../audit";
 export async function signupRestaurant(input: z.input<typeof signupSchema>) {
   const data = signupSchema.parse(input);
   const passwordHash = await hashPassword(data.password);
+  const trialEndsAt = trialEndFrom(new Date());
   return withSystem(async (db) => {
     const slug = await freeSlug(db, data.restaurantName);
     const restaurant = await mapUnique(
@@ -25,7 +26,7 @@ export async function signupRestaurant(input: z.input<typeof signupSchema>) {
           data: {
             name: data.restaurantName,
             slug,
-            trialEndsAt: trialEndFrom(new Date()),
+            trialEndsAt,
           },
           select: { id: true, slug: true },
         }),
@@ -74,6 +75,9 @@ export async function signupRestaurant(input: z.input<typeof signupSchema>) {
       slug: restaurant.slug,
       userId: admin.id,
       email: data.email,
+      name: data.name,
+      restaurantName: data.restaurantName,
+      trialEndsAt,
     };
   });
 }

@@ -356,3 +356,20 @@ html:has(.lp) { scroll-behavior: smooth; scroll-padding-top: 90px; }
   .lp-price-list { padding: 28px; }
 }
 .ab-out { margin-top: 18px; text-align: center; }
+
+/* İletişim formu */
+.lp-contact { display: grid; grid-template-columns: 1fr 1.4fr; gap: 40px; align-items: start; }
+.lp-contact-side p { color: var(--lp-mut); font-size: 15px; line-height: 1.6; margin: 0 0 14px; }
+.lp-contact-form { display: flex; flex-direction: column; gap: 14px; padding: 24px; border-radius: 20px; background: var(--lp-solid); border: 1px solid var(--lp-line); }
+.lp-contact-form .lp-btn { align-self: flex-start; }
+.lp-cf-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.lp-cf { display: flex; flex-direction: column; gap: 6px; }
+.lp-cf label { font-size: 13px; font-weight: 600; }
+.lp-cf input, .lp-cf textarea { font: inherit; font-size: 15px; padding: 11px 13px; border-radius: 12px; border: 1px solid var(--lp-line); background: var(--lp-bg); color: var(--lp-fg); resize: vertical; }
+.lp-cf input:focus, .lp-cf textarea:focus { outline: none; border-color: var(--lp-acc); box-shadow: 0 0 0 3px var(--lp-acc-soft); }
+.lp-cf [aria-invalid="true"] { border-color: var(--lp-no); }
+.lp-cf-err { margin: 0; font-size: 13px; color: var(--lp-no); }
+.lp-hp { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
+.lp-contact-done { display: flex; gap: 14px; align-items: center; padding: 24px; border-radius: 20px; background: var(--lp-solid); border: 1px solid var(--lp-line); color: var(--lp-ok); }
+.lp-contact-done p { margin: 0; color: var(--lp-fg); line-height: 1.5; }
+@media (max-width: 760px) { .lp-contact, .lp-cf-row { grid-template-columns: 1fr; gap: 14px; } }

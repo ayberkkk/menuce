@@ -19,6 +19,7 @@ import {
 import "@/components/site/site.css";
 import { MenuceLogo, SiteBrand } from "@/components/site/brand";
 import { Reveal } from "@/components/site/reveal";
+import { ContactForm } from "@/components/site/contact-form";
 import { getAuthContext } from "@/server/auth/session";
 import { homePathFor } from "@/server/auth/permissions";
 import { jsonLd, SITE, siteUrl } from "@/lib/site";
@@ -175,6 +176,7 @@ export default async function HomePage() {
             <a href="#ekranlar">Ekranlar</a>
             <a href="#fiyat">Fiyat</a>
             <a href="#sss">SSS</a>
+            <a href="#iletisim">İletişim</a>
           </div>
           <div className="lp-nav-end">
             <Link className="lp-btn ghost sm lp-login" href="/giris">
@@ -442,6 +444,18 @@ export default async function HomePage() {
         </div>
       </section>
 
+      {/* 07 İletişim */}
+      <section className="lp-sec" id="iletisim">
+        <Head n="07" title={<>Bize <span className="dim">yazın.</span></>} />
+        <div className="lp-contact" data-reveal>
+          <div className="lp-contact-side">
+            <p>Restoranınıza uygun mu, nasıl kurulur, birden fazla şubeniz mi var? Sorunuzu yazın, e-postanıza yanıt verelim.</p>
+            <p>Demo isterseniz telefon numaranızı bırakın, sizi arayalım.</p>
+          </div>
+          <ContactForm />
+        </div>
+      </section>
+
       {/* CTA */}
       <section className="lp-cta" data-reveal>
         <h2>
@@ -471,6 +485,7 @@ export default async function HomePage() {
             <a href="#ekranlar">Ekranlar</a>
             <a href="#fiyat">Fiyat</a>
             <a href="#sss">SSS</a>
+            <a href="#iletisim">İletişim</a>
           </nav>
           <nav aria-label="Hesap">
             <p className="lp-foot-h">Hesap</p>

@@ -193,6 +193,34 @@ Personel sayfasında bir kişiye şube bazında **Mutfak** görevi verilir; yön
   Kısa ad (slug) restoran adından türetilir, çakışırsa `-2`, `-3` eklenir. Aynı IP'den saatte en fazla 5 kayıt; bot tuzağı alanı var.
   E-posta doğrulaması yok; hız sınırı bellekte tutulur (tek sunucu varsayımı).
 
+## E-posta (Resend)
+
+Menüce e-postaları [Resend](https://resend.com) ile `bildirim@menuce.wutify.com` adresinden gönderir:
+
+| Ne zaman | Kime | İçerik |
+|---|---|---|
+| Yeni restoran kaydolunca | Platform sahibi (`MENUCE_NOTIFY_EMAIL`) | Restoran, yönetici, deneme bitişi, platform paneli bağlantısı. Yanıtla → yöneticiye |
+| Yeni restoran kaydolunca | Kaydolan yönetici | Hoş geldin, deneme bitiş tarihi, ilk üç adım |
+| Tanıtım sayfasındaki iletişim formu (`/#iletisim`) | Platform sahibi | Ad, e-posta, telefon, restoran, mesaj. Yanıtla → gönderene |
+
+Kurulum:
+
+1. Resend'de hesap açın, **Domains → Add domain** ile `menuce.wutify.com` ekleyin (bölge: EU / Frankfurt).
+2. Resend'in verdiği DNS kayıtlarını `wutify.com`'un DNS paneline ekleyin: DKIM (`resend._domainkey.menuce` TXT),
+   SPF (`send.menuce` MX + TXT), isteğe bağlı DMARC (`_dmarc.menuce` TXT). Doğrulanınca durum **Verified** olur.
+3. **API Keys → Create** ile yalnızca "Sending access" yetkili, bu alan adına sınırlı bir anahtar oluşturun.
+4. Sunucudaki `.env`'e yazın:
+   ```bash
+   RESEND_API_KEY="re_..."
+   MAIL_FROM="Menüce <bildirim@menuce.wutify.com>"
+   MENUCE_NOTIFY_EMAIL="sizin@adresiniz.com"
+   PUBLIC_BASE_URL="https://menuce.wutify.com"
+   ```
+
+Anahtar yoksa (yerel geliştirme, testler) e-posta gönderilmez, konsola "gönderilmedi" yazılır; kayıt yine çalışır.
+Gönderim hatası kaydı ya da siparişi asla bozmaz. Kayıt e-postaları yanıt döndükten sonra (`after()`) gönderilir;
+iletişim formu ise gönderimi bekler ve başarısızsa ziyaretçiye "gönderilemedi" der, mesaj kaybolmaz.
+
 ## Docker ile çalıştırma
 
 ```bash
