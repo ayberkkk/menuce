@@ -86,12 +86,11 @@ describe("şablonlar", () => {
         slug: "x",
         adminName: evil,
         adminEmail: "a@example.com",
-        trialEndsAt: at,
         restaurantId: "r1",
         baseUrl: "https://menuce.wutify.com",
         at,
       }),
-      welcomeEmail({ name: evil, restaurantName: evil, trialEndsAt: at, baseUrl: "https://menuce.wutify.com" }),
+      welcomeEmail({ name: evil, restaurantName: evil, baseUrl: "https://menuce.wutify.com" }),
       contactEmail({ name: evil, email: "a@example.com", message: evil, restaurant: evil, at }),
     ];
     for (const e of all) {
@@ -107,7 +106,6 @@ describe("şablonlar", () => {
       slug: "ornek-kebap",
       adminName: "Ali",
       adminEmail: "ali@example.com",
-      trialEndsAt: new Date("2026-12-13T10:00:00Z"),
       restaurantId: "r1",
       baseUrl: "https://menuce.wutify.com",
       at,
@@ -115,7 +113,8 @@ describe("şablonlar", () => {
     expect(e.subject).toBe("Yeni kayıt: Örnek Kebap");
     expect(e.replyTo).toBe("ali@example.com");
     expect(e.html).toContain("https://menuce.wutify.com/platform/restoranlar/r1");
-    expect(e.text).toContain("Deneme bitişi: 13 Aralık 2026");
+    expect(e.text).toContain("Kayıt zamanı:");
+    expect(e.text).not.toContain("Deneme");
   });
 
   it("iletişim e-postası yanıtı gönderene yönlendirir", () => {

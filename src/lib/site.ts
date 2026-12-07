@@ -7,7 +7,7 @@ export const SITE = {
   slogan: "Menün cebinde",
   title: "Menüce · Restoranlar için QR menü ve sipariş sistemi",
   description:
-    "Restoranlar için QR menü, masadan sipariş, garson, mutfak ve kasa ekranları. Müşteri QR kodu okutur, sipariş mutfağa ve kasaya anında düşer. Tüm şubeler tek panelde; 7 gün ücretsiz.",
+    "Restoranlar için QR menü, masadan sipariş, garson, mutfak ve kasa ekranları. Müşteri QR kodu okutur, sipariş mutfağa ve kasaya anında düşer. Tüm şubeler tek panelde; tamamen ücretsiz.",
   keywords: [
     "QR menü",
     "dijital menü",
@@ -21,8 +21,6 @@ export const SITE = {
     "garson tablet",
     "kafe QR menü",
   ],
-  /** Aylık plan, kuruş */
-  priceKurus: 24999,
   locale: "tr_TR",
   instagram: "menuceapp",
 } as const;

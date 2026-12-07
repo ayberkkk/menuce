@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { logoutAction } from "@/app/giris/actions";
 import { AuthShell } from "@/components/site/auth-shell";
 import { formatKurus } from "@/lib/money";
 import {
   MONTHLY_PRICE_KURUS,
+  billingEnabled,
   daysUntil,
   formatSubscriptionDate,
 } from "@/lib/subscription";
@@ -23,6 +25,8 @@ export const metadata: Metadata = { title: "Abonelik" };
  */
 export default async function SubscriptionPage() {
   const ctx = await requireTenantAnyStatus();
+  // Menüce ücretsizken abonelik sayfası yok
+  if (!billingEnabled()) redirect("/");
   const expired = isSubscriptionExpired(ctx);
   const admin = isRestaurantAdmin(ctx);
   const endsAt = ctx.accessUntil

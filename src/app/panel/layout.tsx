@@ -1,6 +1,6 @@
 import { AdminShell, type AdminNavGroup } from "@/components/app/admin-shell";
 import { TrialBanner } from "@/components/app/trial-banner";
-import { subscriptionState } from "@/lib/subscription";
+import { billingEnabled, subscriptionState } from "@/lib/subscription";
 import { requireRestaurantAdmin } from "@/server/auth/session";
 import { getRestaurantSettings } from "@/server/services/restaurant";
 
@@ -37,7 +37,7 @@ export default async function PanelLayout({ children }: LayoutProps<"/panel">) {
       user={{ name: ctx.name, email: ctx.email }}
       externalLink={{ href: `/m/${restaurant.slug}`, label: "QR menüyü aç" }}
     >
-      {sub.status === "TRIAL" && <TrialBanner daysLeft={sub.daysLeft} />}
+      {billingEnabled() && sub.status === "TRIAL" && <TrialBanner daysLeft={sub.daysLeft} />}
       {children}
     </AdminShell>
   );

@@ -35,7 +35,7 @@ export const metadata: Metadata = {
   twitter: { card: "summary_large_image", title: SITE.title, description: SITE.description },
 };
 
-/** Arama motorları için yapısal veri: kurum, site, yazılım ürünü (fiyatıyla) ve SSS. */
+/** Arama motorları için yapısal veri: kurum, site, yazılım ürünü (ücretsiz) ve SSS. */
 function structuredData() {
   const url = siteUrl();
   return {
@@ -71,11 +71,11 @@ function structuredData() {
         featureList: FEATURES.map((f) => f.title),
         offers: {
           "@type": "Offer",
-          price: (SITE.priceKurus / 100).toFixed(2),
+          price: "0",
           priceCurrency: "TRY",
           url: `${url}/kayit`,
           availability: "https://schema.org/InStock",
-          description: "7 gün ücretsiz deneme, sonra aylık plan. Şube sınırı yok.",
+          description: "Tamamen ücretsiz. Şube sınırı yok.",
         },
         publisher: { "@id": `${url}/#organization` },
       },
@@ -154,7 +154,7 @@ const FAQ = [
   },
   {
     q: "Ne kadar ödeyeceğim?",
-    a: "İlk 7 gün tamamen ücretsiz, kredi kartı istenmez. Sonrasında tek bir plan var: aylık 249,99 TL. Şube, masa ve personel sayısında ek ücret yok. Ödemeyi havale/EFT ile alıyoruz.",
+    a: "Hiçbir şey. Menüce tamamen ücretsiz; deneme süresi yok, kredi kartı istenmez. Şube, masa ve personel sayısında da sınır yok.",
   },
 ];
 
@@ -175,7 +175,7 @@ export default async function HomePage() {
             <a href="#ozellikler">Özellikler</a>
             <a href="#nasil">Nasıl çalışır</a>
             <a href="#ekranlar">Ekranlar</a>
-            <a href="#fiyat">Fiyat</a>
+            <a href="#fiyat">Ücretsiz</a>
             <a href="#sss">SSS</a>
             <a href="#iletisim">İletişim</a>
           </div>
@@ -205,7 +205,7 @@ export default async function HomePage() {
           </p>
           <div className="lp-actions">
             <Link className="lp-btn solid" href="/kayit">
-              7 gün ücretsiz deneyin <ArrowRight size={14} aria-hidden />
+              Ücretsiz başlayın <ArrowRight size={14} aria-hidden />
             </Link>
             <a className="lp-btn" href="#nasil">
               <ArrowDown size={14} aria-hidden /> Nasıl çalışır
@@ -393,23 +393,22 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {/* 05 Fiyat */}
+      {/* 05 Ücretsiz */}
       <section className="lp-sec" id="fiyat">
         <Head
           n="05"
-          title={<>Tek plan, <span className="dim">sürpriz yok.</span></>}
-          lead="Bir hafta ücretsiz deneyin, beğenirseniz aylık planla devam edin. Şube sayısı fiyatı değiştirmez."
+          title={<>Tamamen ücretsiz, <span className="dim">sürpriz yok.</span></>}
+          lead="Deneme süresi yok, ödeme yok. Bütün özellikler, bütün şubeleriniz için ücretsiz."
         />
         <div className="lp-price" data-reveal>
           <div className="lp-price-main">
-            <span className="lp-price-tag">İlk 7 gün ücretsiz</span>
+            <span className="lp-price-tag">Süresiz ücretsiz</span>
             <div className="lp-price-num">
-              <strong>249,99 TL</strong>
-              <span>/ ay</span>
+              <strong>0 TL</strong>
             </div>
-            <p>Taahhüt yok, şube başına ücret yok. Kredi kartı gerekmez; deneme bitince havale/EFT ile ödersiniz.</p>
+            <p>Taahhüt yok, gizli ücret yok, kredi kartı gerekmez. Hesabınızı açın ve hemen kullanmaya başlayın.</p>
             <Link className="lp-btn solid" href="/kayit">
-              Ücretsiz denemeyi başlat <ArrowRight size={14} aria-hidden />
+              Ücretsiz hesap oluştur <ArrowRight size={14} aria-hidden />
             </Link>
           </div>
           <ul className="lp-price-list">
@@ -462,10 +461,10 @@ export default async function HomePage() {
         <h2>
           Restoranınızı bugün <span className="dim">dijitale taşıyın.</span>
         </h2>
-        <p>İlk menünüzü dakikalar içinde kurun. 7 gün ücretsiz, sonra aylık 249,99 TL. Kredi kartı gerekmez.</p>
+        <p>İlk menünüzü dakikalar içinde kurun. Tamamen ücretsiz, kredi kartı gerekmez.</p>
         <div className="lp-actions">
           <Link className="lp-btn solid" href="/kayit">
-            7 gün ücretsiz deneyin <ArrowRight size={14} aria-hidden />
+            Ücretsiz başlayın <ArrowRight size={14} aria-hidden />
           </Link>
           <Link className="lp-btn" href="/giris">
             Giriş yap
@@ -484,7 +483,7 @@ export default async function HomePage() {
             <a href="#ozellikler">Özellikler</a>
             <a href="#nasil">Nasıl çalışır</a>
             <a href="#ekranlar">Ekranlar</a>
-            <a href="#fiyat">Fiyat</a>
+            <a href="#fiyat">Ücretsiz</a>
             <a href="#sss">SSS</a>
             <a href="#iletisim">İletişim</a>
           </nav>

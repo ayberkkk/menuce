@@ -6,6 +6,7 @@ import { requireSuperAdmin } from "@/server/auth/session";
 import { orNotFound } from "@/server/page";
 import { getRestaurant } from "@/server/services/platform/restaurants";
 import {
+  billingEnabled,
   extendOneMonth,
   formatSubscriptionDate,
   subscriptionState,
@@ -50,13 +51,15 @@ export default async function RestaurantPage({
         ))}
       </div>
       <div className="mt-6 flex flex-col gap-6">
-        <SubscriptionCard
-          restaurantId={r.id}
-          status={sub.status}
-          endsAtLabel={formatSubscriptionDate(sub.endsAt)}
-          daysLeft={sub.daysLeft}
-          extendToLabel={formatSubscriptionDate(extendOneMonth(r))}
-        />
+        {billingEnabled() && (
+          <SubscriptionCard
+            restaurantId={r.id}
+            status={sub.status}
+            endsAtLabel={formatSubscriptionDate(sub.endsAt)}
+            daysLeft={sub.daysLeft}
+            extendToLabel={formatSubscriptionDate(extendOneMonth(r))}
+          />
+        )}
         <Card>
           <CardHeader>
             <CardTitle>Şubeler</CardTitle>

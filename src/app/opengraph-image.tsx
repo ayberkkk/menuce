@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { ImageResponse } from "next/og";
 
-/** Paylaşım kartı (WhatsApp, X, LinkedIn …): marka, vaat ve fiyat. Türkçe karakterli Geist yazı tipiyle. */
+/** Paylaşım kartı (WhatsApp, X, LinkedIn …): marka, vaat ve "ücretsiz". Türkçe karakterli Geist yazı tipiyle. */
 export const alt = "Menüce · Restoranlar için QR menü ve sipariş sistemi";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
@@ -59,8 +59,8 @@ export default async function Image() {
             ))}
           </div>
           <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end" }}>
-            <div style={{ fontSize: 22, color: "#9aa1ae" }}>7 gün ücretsiz</div>
-            <div style={{ fontSize: 34 }}>249,99 TL / ay</div>
+            <div style={{ fontSize: 22, color: "#9aa1ae" }}>Kredi kartı gerekmez</div>
+            <div style={{ fontSize: 34 }}>Tamamen ücretsiz</div>
           </div>
         </div>
       </div>

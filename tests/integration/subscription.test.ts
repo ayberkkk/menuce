@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AuthContext, TenantContext } from "@/server/auth/permissions";
 import { addMonthsUTC } from "@/lib/subscription";
 import { loadAuthContext } from "@/server/auth/context";
@@ -32,6 +32,8 @@ const expire = (restaurantId: string) =>
   });
 
 beforeEach(async () => {
+  // Ücretlendirme varsayılan kapalı; buradaki testler açık olduğu durumu doğrular
+  vi.stubEnv("MENUCE_BILLING", "on");
   const s = await setupTwoRestaurants();
   a = s.a;
   b = s.b;
@@ -39,9 +41,27 @@ beforeEach(async () => {
   [adminA, adminB] = await Promise.all([ctxFor(a.admin), ctxFor(b.admin)]);
 });
 
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
+
 afterAll(() => ownerDb.$disconnect());
 
-describe("abonelik", () => {
+describe("ücretlendirme kapalıyken (varsayılan)", () => {
+  it("süresi dolmuş restoran kilitlenmez, masadan sipariş açık kalır", async () => {
+    vi.stubEnv("MENUCE_BILLING", "");
+    const table = await ownerDb.table.create({
+      data: { restaurantId: a.restaurant.id, branchId: a.branch.id, name: "8", sortOrder: 1 },
+    });
+    await setBranchQrOrdering(adminA, a.branch.id, true);
+    await expire(a.restaurant.id);
+
+    expect((await ctxFor(a.admin)).accessUntil).toBeNull();
+    expect((await resolvePublicTable("a-restoran", "merkez", table.qrToken))?.ordering).toBe(true);
+  });
+});
+
+describe("abonelik (MENUCE_BILLING=on)", () => {
   it("kayıtta 7 günlük deneme başlar ve yetki bağlamına erişim bitişi yazılır", async () => {
     const before = Date.now();
     const res = await signupRestaurant({

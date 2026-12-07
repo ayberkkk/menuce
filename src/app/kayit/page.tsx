@@ -8,7 +8,7 @@ import { homePathFor } from "@/server/auth/permissions";
 import { SignupForm } from "./signup-form";
 
 const SIGNUP_DESCRIPTION =
-  "Menüce hesabınızı oluşturun: QR menü, masadan sipariş, garson, mutfak ve kasa ekranları dakikalar içinde hazır. 7 gün ücretsiz, kart bilgisi gerekmez.";
+  "Menüce hesabınızı oluşturun: QR menü, masadan sipariş, garson, mutfak ve kasa ekranları dakikalar içinde hazır. Tamamen ücretsiz, kart bilgisi gerekmez.";
 
 export const metadata: Metadata = {
   title: "Hesap oluştur",
@@ -32,7 +32,7 @@ export default async function SignupPage() {
   return (
     <AuthShell
       title="Restoranınızı Menüce'ye taşıyın"
-      lead="İlk 7 gün ücretsiz, kredi kartı istenmez. Sonrasında aylık 249,99 TL; şube sınırı yok."
+      lead="Tamamen ücretsiz, kredi kartı istenmez. Şube sınırı yok."
       below={
         <>
           Zaten hesabınız var mı? <Link href="/giris">Giriş yapın</Link>

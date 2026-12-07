@@ -3,6 +3,7 @@ import { ChevronRight } from "lucide-react";
 import { MonoLabel, StatusBadge } from "@/components/app/page-header";
 import {
   SUBSCRIPTION_STATUS_LABEL,
+  billingEnabled,
   formatSubscriptionDate,
   subscriptionState,
 } from "@/lib/subscription";
@@ -90,6 +91,10 @@ export function RestaurantTable({
                   {dateFmt.format(r.createdAt)}
                 </td>
                 <td className="px-[18px] py-3">
+                  {!billingEnabled() ? (
+                    <StatusBadge tone="ok">Ücretsiz</StatusBadge>
+                  ) : (
+                  <>
                   <StatusBadge
                     tone={
                       sub.status === "ACTIVE"
@@ -104,6 +109,8 @@ export function RestaurantTable({
                   <span className="mt-0.5 block font-mono text-[10.5px] text-[#8a919c]">
                     {formatSubscriptionDate(sub.endsAt)}
                   </span>
+                  </>
+                  )}
                 </td>
                 <td className="px-[18px] py-3">
                   {r.isActive ? (

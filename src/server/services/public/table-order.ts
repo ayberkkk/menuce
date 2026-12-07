@@ -11,7 +11,7 @@ import {
 } from "@/server/errors";
 import { publish } from "@/server/realtime/events";
 import type { PublicBranchRef } from "./menu";
-import { hasAccess } from "@/lib/subscription";
+import { billingEnabled, hasAccess } from "@/lib/subscription";
 
 /**
  * Müşterinin masa QR'ından sipariş vermesi. Giriş yoktur; masa, QR'daki gizli anahtarla tanınır.
@@ -74,7 +74,7 @@ export async function resolvePublicTable(
     ref: { restaurantId: table.restaurantId, branchId: table.branchId },
     table: { id: table.id, name: table.name },
     // Abonelik bittiyse menü görünmeye devam eder ama masadan sipariş kapanır
-    ordering: table.branch.qrOrdering && hasAccess(table.branch.restaurant),
+    ordering: table.branch.qrOrdering && (!billingEnabled() || hasAccess(table.branch.restaurant)),
   };
 }
 

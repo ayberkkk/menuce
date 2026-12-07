@@ -1,7 +1,15 @@
 /**
  * Menüce aboneliği: kayıttan sonra 7 gün ücretsiz deneme, ardından aylık plan.
  * Şube sayısında sınır yoktur. Saf fonksiyonlar (DB'ye dokunmaz, birim testli).
+ *
+ * Şu an Menüce tamamen ücretsizdir: ücretlendirme yalnızca MENUCE_BILLING=on iken devreye girer
+ * (erişim kilidi, deneme bandı, /abonelik sayfası, platformdaki ödeme onayı).
  */
+
+/** Ücretlendirme açık mı? Varsayılan kapalı: herkes süresiz ve ücretsiz kullanır. */
+export function billingEnabled(): boolean {
+  return process.env.MENUCE_BILLING === "on";
+}
 
 export const TRIAL_DAYS = 7;
 /** Aylık ücret: 249,99 TL (kuruş). */

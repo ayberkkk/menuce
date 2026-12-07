@@ -9,7 +9,6 @@ export function escapeHtml(s: string): string {
   return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 }
 
-const dateFmt = new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Istanbul" });
 const dateTimeFmt = new Intl.DateTimeFormat("tr-TR", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Istanbul" });
 
 const C = {
@@ -92,7 +91,6 @@ export function newSignupEmail(p: {
   slug: string;
   adminName: string;
   adminEmail: string;
-  trialEndsAt: Date;
   restaurantId: string;
   baseUrl: string;
   at: Date;
@@ -103,16 +101,15 @@ export function newSignupEmail(p: {
     ["Kısa ad", p.slug],
     ["Yönetici", p.adminName],
     ["E-posta", p.adminEmail],
-    ["Deneme bitişi", dateFmt.format(p.trialEndsAt)],
     ["Kayıt zamanı", dateTimeFmt.format(p.at)],
   ];
   return {
     subject: `Yeni kayıt: ${p.restaurantName}`,
     html: layout({
       title: "Yeni restoran kaydı",
-      preheader: `${p.restaurantName} kaydoldu, 7 günlük deneme başladı.`,
+      preheader: `${p.restaurantName} Menüce'ye kaydoldu.`,
       body: `${eyebrow("Yeni kayıt")}${heading(`${p.restaurantName} aramıza katıldı`)}
-<p style="margin:0;color:${C.mut}">7 günlük ücretsiz deneme başladı. Bu e-postayı yanıtlarsanız doğrudan yöneticiye yazarsınız.</p>
+<p style="margin:0;color:${C.mut}">Bu e-postayı yanıtlarsanız doğrudan yöneticiye yazarsınız.</p>
 ${rows(pairs)}${buttons(button(link, "Platform panelinde aç"), button(`mailto:${p.adminEmail}`, "Yöneticiye yaz", "ghost"))}`,
     }),
     text: `Yeni restoran kaydoldu\n\n${pairs.map(([k, v]) => `${k}: ${v}`).join("\n")}\n\n${link}`,
@@ -121,13 +118,12 @@ ${rows(pairs)}${buttons(button(link, "Platform panelinde aç"), button(`mailto:$
 }
 
 /** Kaydolan restoran yöneticisine: hoş geldin ve ilk adımlar. */
-export function welcomeEmail(p: { name: string; restaurantName: string; trialEndsAt: Date; baseUrl: string }) {
+export function welcomeEmail(p: { name: string; restaurantName: string; baseUrl: string }) {
   const steps: [string, string][] = [
     ["Menünüzü kurun", "Kategori ve ürünleri ekleyin: fotoğraf, fiyat, alerjen."],
     ["Masaları hazırlayın", "Şube ve masaları oluşturun, masa QR kodlarını yazdırın."],
     ["Ekibinizi ekleyin", "Garson, kasa ve mutfak hesaplarını açın."],
   ];
-  const end = dateFmt.format(p.trialEndsAt);
   const stepHtml = steps
     .map(
       ([t, d], i) => `<tr><td style="width:40px;vertical-align:top;padding:10px 0">
@@ -139,14 +135,14 @@ export function welcomeEmail(p: { name: string; restaurantName: string; trialEnd
     subject: `Menüce'ye hoş geldiniz, ${p.restaurantName}`,
     html: layout({
       title: "Menüce'ye hoş geldiniz",
-      preheader: `Ücretsiz deneme ${end} tarihine kadar. Üç adımda başlayın.`,
+      preheader: "Hesabınız hazır, Menüce tamamen ücretsiz. Üç adımda başlayın.",
       body: `${eyebrow("Hoş geldiniz")}${heading(`Merhaba ${p.name}, hesabınız hazır`)}
-<p style="margin:0;color:${C.mut}"><b style="color:${C.ink}">${escapeHtml(p.restaurantName)}</b> için ücretsiz deneme süreniz <b style="color:${C.ink}">${escapeHtml(end)}</b> tarihine kadar sürer. Kredi kartı gerekmez.</p>
+<p style="margin:0;color:${C.mut}"><b style="color:${C.ink}">${escapeHtml(p.restaurantName)}</b> hesabınız hazır. Menüce tamamen ücretsiz, kredi kartı gerekmez.</p>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:20px 0 0;border-top:1px solid ${C.line}">${stepHtml}</table>
 ${buttons(button(`${p.baseUrl}/panel`, "Panele git"))}
 <p style="margin:14px 0 0;font-size:13px;color:${C.mut}">Takıldığınız bir yer olursa bu e-postayı yanıtlamanız yeterli.</p>`,
     }),
-    text: `Hoş geldiniz, ${p.name}!\n\n${p.restaurantName} hesabınız hazır. Ücretsiz deneme ${end} tarihine kadar sürer.\n\n${steps
+    text: `Hoş geldiniz, ${p.name}!\n\n${p.restaurantName} hesabınız hazır. Menüce tamamen ücretsiz.\n\n${steps
       .map(([t, d], i) => `${i + 1}. ${t}: ${d}`)
       .join("\n")}\n\nPanel: ${p.baseUrl}/panel`,
   };

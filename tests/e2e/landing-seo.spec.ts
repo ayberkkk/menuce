@@ -22,7 +22,7 @@ test.describe("tanıtım sayfası ve SEO", () => {
     const raw = await page.locator('script[type="application/ld+json"]').first().textContent();
     const graph = (JSON.parse(raw!) as { "@graph": { "@type": string; mainEntity?: unknown[]; offers?: { price: string }; sameAs?: string[] }[] })["@graph"];
     expect(graph.map((g) => g["@type"])).toEqual(["Organization", "WebSite", "SoftwareApplication", "FAQPage"]);
-    expect(graph[2].offers?.price).toBe("249.99");
+    expect(graph[2].offers?.price).toBe("0");
     expect(graph[0].sameAs).toEqual(["https://www.instagram.com/menuceapp/"]);
     await expect(page.locator(".lp-footer a[href='https://www.instagram.com/menuceapp/']")).toHaveText("Instagram · @menuceapp");
     const faqCount = await page.locator("#sss details").count();
@@ -34,7 +34,7 @@ test.describe("tanıtım sayfası ve SEO", () => {
     const first = page.locator("#sss details").first();
     await first.locator("summary").click();
     await expect(first).toHaveAttribute("open", "");
-    await page.getByRole("link", { name: /Ücretsiz denemeyi başlat/ }).click();
+    await page.getByRole("link", { name: /Ücretsiz hesap oluştur/ }).click();
     await expect(page).toHaveURL(/\/kayit$/);
   });
 
