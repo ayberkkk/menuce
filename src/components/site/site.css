@@ -338,23 +338,43 @@ html:has(.lp) { scroll-behavior: smooth; scroll-padding-top: 90px; }
 .ab-link { min-height: 44px; border: 0; background: none; font: inherit; font-weight: 600; color: var(--lp-fg); cursor: pointer; }
 .ab-link:hover { text-decoration: underline; text-underline-offset: 3px; }
 
-/* Fiyat */
-.lp-price { display: grid; grid-template-columns: 1.1fr 1fr; gap: 0; max-width: 880px; margin: 0 auto; border-radius: 24px; overflow: hidden; background: var(--lp-solid); border: 1px solid var(--lp-line); box-shadow: 0 20px 60px rgba(0,0,0,.05); }
-.lp-price-main { display: grid; gap: 14px; align-content: start; justify-items: start; padding: 36px; border-right: 1px solid var(--lp-line); }
-.lp-price-tag { padding: 4px 10px; border-radius: 50px; background: var(--lp-acc-soft); color: var(--lp-acc-ink); font-size: 12px; font-weight: 700; }
-.lp-price-num { display: flex; align-items: baseline; gap: 8px; }
-.lp-price-num strong { font-family: var(--font-manrope), sans-serif; font-size: clamp(44px, 6vw, 64px); font-weight: 800; letter-spacing: -.05em; line-height: 1; }
-.lp-price-num span { color: var(--lp-mut); font-size: 16px; }
-.lp-price-main p { color: var(--lp-mut); font-size: 14px; line-height: 1.6; max-width: 36ch; }
-.lp-price-main .lp-btn { margin-top: 6px; }
-.lp-price-list { margin: 0; padding: 36px; list-style: none; display: grid; gap: 14px; align-content: center; background: var(--lp-panel); font-size: 15px; }
-.lp-price-list li { display: flex; align-items: center; gap: 10px; }
-.lp-price-list svg { flex: none; color: var(--lp-acc); }
-@media (max-width: 760px) {
-  .lp-price { grid-template-columns: 1fr; }
-  .lp-price-main { border-right: 0; border-bottom: 1px solid var(--lp-line); padding: 28px; }
-  .lp-price-list { padding: 28px; }
+/* Ücretsiz: solda açıklama, sağda 0,00 ₺'lik adisyon fişi */
+.lp-free { display: grid; grid-template-columns: 1fr minmax(0, 400px); gap: 56px; align-items: center; max-width: 920px; margin: 0 auto; }
+.lp-free-copy { display: grid; gap: 22px; justify-items: start; }
+.lp-free-copy p { margin: 0; font-size: 17px; line-height: 1.6; max-width: 40ch; }
+.lp-free-copy ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 12px; font-size: 15px; }
+.lp-free-copy li { display: flex; align-items: center; gap: 10px; }
+.lp-free-copy svg { flex: none; color: var(--lp-acc); }
+
+.lp-receipt {
+  --tear: 10px;
+  position: relative; margin: 0; padding: 28px 28px calc(24px + var(--tear));
+  background: var(--lp-solid); color: var(--lp-fg);
+  font: 13px/1.5 var(--font-dm-mono), ui-monospace, monospace;
+  filter: drop-shadow(0 18px 30px rgba(0,0,0,.08)) drop-shadow(0 1px 1px rgba(0,0,0,.08));
+  transform: rotate(1.5deg);
+  /* Alt kenar: yırtılmış fiş dişleri */
+  -webkit-mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / calc(var(--tear) * 2) var(--tear) repeat-x, linear-gradient(#000 0 0) top / 100% calc(100% - var(--tear)) no-repeat;
+          mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / calc(var(--tear) * 2) var(--tear) repeat-x, linear-gradient(#000 0 0) top / 100% calc(100% - var(--tear)) no-repeat;
 }
+.lp-receipt-head { display: flex; align-items: center; justify-content: space-between; padding-bottom: 16px; border-bottom: 1px dashed var(--lp-line2); color: var(--lp-mut); }
+.lp-receipt dl { margin: 0; padding: 14px 0; display: grid; gap: 10px; border-bottom: 1px dashed var(--lp-line2); }
+.lp-receipt dl > div { display: flex; align-items: baseline; gap: 8px; }
+/* Ürün adıyla tutar arasında noktalı dolgu */
+.lp-receipt dl > div::after { content: ""; order: 1; flex: 1; min-width: 16px; border-bottom: 1px dotted var(--lp-line2); transform: translateY(-4px); }
+.lp-receipt dt { order: 0; }
+.lp-receipt dt small { margin-left: 6px; font-size: 11px; color: var(--lp-acc-ink); }
+.lp-receipt dd { order: 2; margin: 0; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.lp-receipt-total { display: flex; align-items: baseline; justify-content: space-between; padding-top: 16px; }
+.lp-receipt-total span { font-size: 14px; font-weight: 500; }
+.lp-receipt-total strong { font-family: var(--font-manrope), sans-serif; font-size: 44px; font-weight: 800; letter-spacing: -.04em; line-height: 1; color: var(--lp-acc); font-variant-numeric: tabular-nums; }
+.lp-receipt figcaption { margin-top: 14px; text-align: center; color: var(--lp-mut); font-size: 12px; }
+@media (max-width: 860px) {
+  .lp-free { grid-template-columns: 1fr; gap: 40px; justify-items: center; }
+  .lp-free-copy { justify-items: stretch; max-width: 400px; width: 100%; }
+  .lp-receipt { width: 100%; max-width: 400px; transform: none; }
+}
+@media (max-width: 420px) { .lp-receipt { padding-inline: 20px; } .lp-receipt-total strong { font-size: 36px; } }
 .ab-out { margin-top: 18px; text-align: center; }
 
 /* İletişim formu */

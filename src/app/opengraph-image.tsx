@@ -20,7 +20,7 @@ export default async function Image() {
           flexDirection: "column",
           justifyContent: "space-between",
           padding: "64px 72px",
-          background: "radial-gradient(120% 90% at 100% 0%, #3b3480 0%, #14161b 55%)",
+          background: "radial-gradient(120% 90% at 100% 0%, #7a2a0c 0%, #14161b 55%)",
           color: "#fff",
           fontFamily: "Geist",
         }}
@@ -31,7 +31,7 @@ export default async function Image() {
               width: 64,
               height: 64,
               borderRadius: 16,
-              background: "#7c74ee",
+              background: "#ff5a1f",
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
@@ -58,9 +58,25 @@ export default async function Image() {
               </div>
             ))}
           </div>
-          <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end" }}>
-            <div style={{ fontSize: 22, color: "#9aa1ae" }}>Kredi kartı gerekmez</div>
-            <div style={{ fontSize: 34 }}>Tamamen ücretsiz</div>
+          {/* Tanıtım sayfasındaki adisyonun küçük hali: toplam 0,00 TL (Geist yazı tipinde ₺ yok) */}
+          <div
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              gap: 6,
+              padding: "20px 26px",
+              background: "#fff",
+              color: "#14161b",
+              borderRadius: 6,
+              transform: "rotate(-3deg)",
+              boxShadow: "0 18px 40px rgba(0,0,0,.35)",
+            }}
+          >
+            <div style={{ display: "flex", justifyContent: "space-between", gap: 40, fontSize: 20, color: "#5b6370" }}>
+              <span>Toplam</span>
+              <span>Ücretsiz</span>
+            </div>
+            <div style={{ fontSize: 60, letterSpacing: -2, color: "#ff5a1f", lineHeight: 1 }}>0,00 TL</div>
           </div>
         </div>
       </div>

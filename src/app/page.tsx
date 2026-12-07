@@ -158,6 +158,16 @@ const FAQ = [
   },
 ];
 
+/** Ücretsiz bölümündeki adisyon: her özellik 0,00 ₺. */
+const FREE_LINES: [string, string?][] = [
+  ["QR menü"],
+  ["Masadan sipariş"],
+  ["Garson, kasa ve mutfak ekranları"],
+  ["Raporlar ve denetim kaydı"],
+  ["Şubeler", "sınırsız"],
+  ["Masa, QR kod ve personel", "sınırsız"],
+];
+
 export default async function HomePage() {
   // Oturum açık kullanıcı doğrudan kendi ekranına gider
   const ctx = await getAuthContext();
@@ -400,31 +410,49 @@ export default async function HomePage() {
           title={<>Tamamen ücretsiz, <span className="dim">sürpriz yok.</span></>}
           lead="Deneme süresi yok, ödeme yok. Bütün özellikler, bütün şubeleriniz için ücretsiz."
         />
-        <div className="lp-price" data-reveal>
-          <div className="lp-price-main">
-            <span className="lp-price-tag">Süresiz ücretsiz</span>
-            <div className="lp-price-num">
-              <strong>0 TL</strong>
-            </div>
-            <p>Taahhüt yok, gizli ücret yok, kredi kartı gerekmez. Hesabınızı açın ve hemen kullanmaya başlayın.</p>
+        <div className="lp-free" data-reveal>
+          <div className="lp-free-copy">
+            <p>
+              Menüce&apos;yi bütün özellikleriyle ücretsiz kullanın. Deneme süresi bitmez, bir gün kilitlenmez, sonradan
+              fatura çıkmaz.
+            </p>
+            <ul>
+              <li>
+                <Check size={16} aria-hidden /> Kredi kartı istenmez
+              </li>
+              <li>
+                <Check size={16} aria-hidden /> Taahhüt ve sözleşme yok
+              </li>
+              <li>
+                <Check size={16} aria-hidden /> Şube, masa ve personel sınırı yok
+              </li>
+            </ul>
             <Link className="lp-btn solid" href="/kayit">
               Ücretsiz hesap oluştur <ArrowRight size={14} aria-hidden />
             </Link>
           </div>
-          <ul className="lp-price-list">
-            {[
-              "Şube sınırı yok",
-              "Sınırsız masa, QR kod ve personel hesabı",
-              "QR menü ve masadan sipariş",
-              "Garson, kasa ve mutfak ekranları",
-              "Raporlar ve denetim kaydı",
-              "Verileriniz restoranınıza özel ve ayrı",
-            ].map((t) => (
-              <li key={t}>
-                <Check size={16} aria-hidden /> {t}
-              </li>
-            ))}
-          </ul>
+          <figure className="lp-receipt" aria-label="Menüce adisyonu: bütün özellikler 0,00 TL, toplam 0,00 TL">
+            <div className="lp-receipt-head">
+              <MenuceLogo />
+              <span>Adisyon</span>
+            </div>
+            <dl>
+              {FREE_LINES.map(([item, note]) => (
+                <div key={item}>
+                  <dt>
+                    {item}
+                    {note && <small>{note}</small>}
+                  </dt>
+                  <dd>0,00 ₺</dd>
+                </div>
+              ))}
+            </dl>
+            <div className="lp-receipt-total">
+              <span>Toplam</span>
+              <strong>0,00 ₺</strong>
+            </div>
+            <figcaption>Ödenecek tutar yok. Afiyet olsun.</figcaption>
+          </figure>
         </div>
       </section>
 
