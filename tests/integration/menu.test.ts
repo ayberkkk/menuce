@@ -128,6 +128,38 @@ describe("menü düzenleme", () => {
   });
 });
 
+describe("ürün: hızlı aktif/pasif ve saatli fırsat", () => {
+  it("yalnızca isVisible gönderen güncelleme etiket ve alerjenleri silmez", async () => {
+    await updateMenuItem(adminA, a.item.id, { tags: ["acılı"], allergens: ["süt"] });
+    await updateMenuItem(adminA, a.item.id, { isVisible: false });
+    const item = await ownerDb.menuItem.findUniqueOrThrow({ where: { id: a.item.id } });
+    expect(item).toMatchObject({ isVisible: false, tags: ["acılı"], allergens: ["süt"] });
+  });
+
+  it("fırsat fiyatı normal fiyattan düşük olmalı (kayıttaki fiyatla da karşılaştırılır)", async () => {
+    const price = (await ownerDb.menuItem.findUniqueOrThrow({ where: { id: a.item.id } })).priceKurus;
+    await expect(updateMenuItem(adminA, a.item.id, { campaignPriceKurus: price })).rejects.toThrow(ValidationError);
+    await expect(
+      updateMenuItem(adminA, a.item.id, { campaignStart: 17 * 60, campaignEnd: null }),
+    ).rejects.toThrow();
+    await updateMenuItem(adminA, a.item.id, { campaignPriceKurus: price - 100, campaignStart: 1020, campaignEnd: 1140, campaignDays: [5, 1, 5] });
+    const item = await ownerDb.menuItem.findUniqueOrThrow({ where: { id: a.item.id } });
+    expect(item).toMatchObject({ campaignPriceKurus: price - 100, campaignDays: [1, 5] });
+    // Fiyat fırsat fiyatının altına indirilemez
+    await expect(updateMenuItem(adminA, a.item.id, { priceKurus: price - 200 })).rejects.toThrow(ValidationError);
+  });
+
+  it("menü kopyası çeviri ve fırsat alanlarını da taşır", async () => {
+    await ownerDb.menuItem.update({
+      where: { id: a.item.id },
+      data: { translations: { en: { name: "Adana kebab" } }, campaignLabel: "Öğle", campaignStart: 720, campaignEnd: 900 },
+    });
+    const copy = await createMenu(adminA, { name: "Kopya", copyFromMenuId: a.menu.id });
+    const copied = await ownerDb.menuItem.findFirstOrThrow({ where: { category: { menuId: copy.id }, name: a.item.name } });
+    expect(copied).toMatchObject({ translations: { en: { name: "Adana kebab" } }, campaignLabel: "Öğle", campaignStart: 720, campaignEnd: 900 });
+  });
+});
+
 describe("menü kopyalama ve silme", () => {
   it("kopya bağımsızdır: kopyada yapılan değişiklik kaynağa yansımaz", async () => {
     const copy = await createMenu(adminA, { name: "Kopya", copyFromMenuId: a.menu.id });

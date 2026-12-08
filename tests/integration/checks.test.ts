@@ -71,6 +71,21 @@ async function cashierWithVoid() {
   return ctxFor(a.cashier);
 }
 
+describe("saatli fırsat (garson)", () => {
+  it("fırsat geçerliyken sipariş fırsat fiyatından yazılır; garson menüsü de bu fiyatı gösterir", async () => {
+    // Her gün tüm gün: testin çalıştığı saatten bağımsız olarak geçerli
+    await ownerDb.menuItem.update({
+      where: { id: ayran.id },
+      data: { campaignPriceKurus: 3000, campaignStart: 0, campaignEnd: 1440, campaignLabel: "Fırsat" },
+    });
+    const menu = await getOrderMenu(waiterA, a.branch.id);
+    expect(menu.flatMap((c) => c.items).find((i) => i.id === ayran.id)?.priceKurus).toBe(3000);
+    const res = await sendOrder(waiterA, order([{ menuItemId: ayran.id, quantity: 2 }]));
+    const check = await getCheck(waiterA, res.checkId);
+    expect(check.subtotalKurus).toBe(6000);
+  });
+});
+
 describe("sipariş gönderme (garson)", () => {
   it("boş masaya ilk sipariş hesap açar; fiyat ve ad kopyalanır, toplam hesaplanır", async () => {
     const res = await sendOrder(waiterA, order([{ menuItemId: ayran.id, quantity: 2, note: " soğuk " }, { menuItemId: lahmacun.id, quantity: 1 }]));

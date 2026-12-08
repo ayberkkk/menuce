@@ -12,7 +12,10 @@ import {
   Plus,
   QrCode,
   ReceiptText,
+  Languages,
+  Megaphone,
   ShieldCheck,
+  Sparkles,
   Split,
   Wallet,
 } from "lucide-react";
@@ -97,7 +100,7 @@ const FEATURES = [
     icon: QrCode,
     title: "QR menü",
     text: "Restoranınızın renkleriyle, telefona göre tasarlanmış menü. Uygulama indirmek gerekmez.",
-    tags: ["Arama", "Alerjen", "Tükendi etiketi", "Fotoğraf"],
+    tags: ["Arama", "Alerjen", "Tükendi etiketi", "Fotoğraf", "Çok dilli"],
   },
   {
     icon: ConciergeBell,
@@ -129,6 +132,24 @@ const FEATURES = [
     text: "Yönetici, garson ve kasa ayrı yetkilerle çalışır. Her iptal, indirim ve iade kim yaptı, ne zaman, neden diye kaydedilir.",
     tags: ["Roller", "Denetim kaydı"],
   },
+  {
+    icon: Sparkles,
+    title: "Yapay zekâ ile menü",
+    text: "Basılı menünüzün fotoğrafını yükleyin, ürünler ve fiyatlar menüye aktarılsın. Eksik açıklamaları yazdırın, menüyü çevirtin. Kaydetmeden önce her öneriyi siz düzenlersiniz.",
+    tags: ["Fotoğraftan aktarım", "Açıklama", "Çeviri"],
+  },
+  {
+    icon: Languages,
+    title: "Çok dilli menü",
+    text: "Turist menüyü kendi dilinde okur; telefonunun dili menüde varsa kendiliğinden açılır. İngilizce, Arapça, Rusça, Almanca ve daha fazlası.",
+    tags: ["10 dil", "Otomatik dil", "Sağdan sola"],
+  },
+  {
+    icon: Megaphone,
+    title: "Fırsat ve tanıtım",
+    text: "Happy hour gibi saatli fırsatlar, Google yorum ve paket servis bağlantıları, menünüzün kaç kez açıldığı ve yazdırılabilir PDF menü.",
+    tags: ["Saatli fırsat", "Google yorum", "Ziyaret sayısı", "PDF menü"],
+  },
 ];
 
 const FAQ = [
@@ -153,6 +174,14 @@ const FAQ = [
     a: "Evet. Her restoranın verisi veritabanı düzeyinde ayrılmıştır; bir restoranın hesabı başka bir restoranın menüsünü, siparişini ya da raporunu göremez.",
   },
   {
+    q: "Menüm yabancı dilde de görünebilir mi?",
+    a: "Evet. Panelden İngilizce, Arapça, Rusça, Almanca gibi dilleri açarsınız; çevirileri yapay zekâya yaptırıp düzeltebilir ya da kendiniz yazabilirsiniz. Misafir menünün üstünden dilini seçer.",
+  },
+  {
+    q: "Yapay zekâ özellikleri ücretli mi?",
+    a: "Hayır. Fotoğraftan menü aktarma, açıklama yazdırma ve çeviri de ücretsizdir. Yapay zekânın önerisi kaydedilmeden önce size gösterilir; son söz her zaman sizde.",
+  },
+  {
     q: "Ne kadar ödeyeceğim?",
     a: "Hiçbir şey. Menüce tamamen ücretsiz; deneme süresi yok, kredi kartı istenmez. Şube, masa ve personel sayısında da sınır yok.",
   },
@@ -164,6 +193,7 @@ const FREE_LINES: [string, string?][] = [
   ["Masadan sipariş"],
   ["Garson, kasa ve mutfak ekranları"],
   ["Raporlar ve denetim kaydı"],
+  ["Yapay zekâ ile menü ve çeviri"],
   ["Şubeler", "sınırsız"],
   ["Masa, QR kod ve personel", "sınırsız"],
 ];

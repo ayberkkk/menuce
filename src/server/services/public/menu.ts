@@ -1,4 +1,6 @@
 import "server-only";
+import { CAMPAIGN_SELECT, type CampaignFields } from "@/lib/campaign";
+import { isMenuLanguage, readTranslations, type MenuLanguage, type Translations } from "@/lib/menu-languages";
 import { SLUG_PATTERN } from "@/lib/slug";
 import { withSystem } from "@/server/db/system";
 import { withTenant } from "@/server/db/tenant";
@@ -21,15 +23,19 @@ export interface PublicBranchRef {
   branchId: string;
 }
 
-export interface PublicMenuItem {
+export interface PublicMenuItem extends CampaignFields {
   id: string;
   name: string;
   description: string | null;
+  /** Normal fiyat. Müşteriye gösterilen ve sepete giren fiyat istemcide fırsata göre hesaplanır. */
   priceKurus: number;
   imagePath: string | null;
   allergens: string[];
   tags: string[];
   soldOut: boolean;
+  translations: Translations;
+  /** İstemcide doldurulur: fırsat şu an geçerliyse fırsattan önceki fiyat */
+  regularPriceKurus?: number;
 }
 
 export interface PublicMenuAppearance {
@@ -44,6 +50,12 @@ export interface PublicMenuAppearance {
   menuCorners: "ROUND" | "SOFT" | "SQUARE";
   welcomeText: string | null;
   instagram: string | null;
+  googleReviewUrl: string | null;
+  yemeksepetiUrl: string | null;
+  getirUrl: string | null;
+  trendyolUrl: string | null;
+  /** Türkçeye ek sunulan diller */
+  menuLanguages: MenuLanguage[];
 }
 
 export interface PublicBranchInfo {
@@ -60,6 +72,7 @@ export interface PublicCategory {
   id: string;
   name: string;
   imagePath: string | null;
+  translations: Translations;
   items: PublicMenuItem[];
 }
 
@@ -116,6 +129,11 @@ export async function getPublicMenu(ref: PublicBranchRef): Promise<PublicMenu | 
             menuCorners: true,
             welcomeText: true,
             instagram: true,
+            googleReviewUrl: true,
+            yemeksepetiUrl: true,
+            getirUrl: true,
+            trendyolUrl: true,
+            menuLanguages: true,
           },
         },
         overrides: { select: { menuItemId: true, availability: true } },
@@ -130,6 +148,7 @@ export async function getPublicMenu(ref: PublicBranchRef): Promise<PublicMenu | 
         id: true,
         name: true,
         imagePath: true,
+        translations: true,
         items: {
           where: { isVisible: true },
           orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
@@ -141,6 +160,8 @@ export async function getPublicMenu(ref: PublicBranchRef): Promise<PublicMenu | 
             imagePath: true,
             allergens: true,
             tags: true,
+            translations: true,
+            ...CAMPAIGN_SELECT,
           },
         },
       },
@@ -148,7 +169,7 @@ export async function getPublicMenu(ref: PublicBranchRef): Promise<PublicMenu | 
 
     const availability = new Map(branch.overrides.map((o) => [o.menuItemId, o.availability]));
     return {
-      restaurant: branch.restaurant,
+      restaurant: { ...branch.restaurant, menuLanguages: branch.restaurant.menuLanguages.filter(isMenuLanguage) },
       branch: {
         name: branch.name,
         slug: branch.slug,
@@ -163,9 +184,14 @@ export async function getPublicMenu(ref: PublicBranchRef): Promise<PublicMenu | 
           id: c.id,
           name: c.name,
           imagePath: c.imagePath,
+          translations: readTranslations(c.translations),
           items: c.items
             .filter((i) => availability.get(i.id) !== "HIDDEN")
-            .map((i) => ({ ...i, soldOut: availability.get(i.id) === "SOLD_OUT" })),
+            .map((i) => ({
+              ...i,
+              translations: readTranslations(i.translations),
+              soldOut: availability.get(i.id) === "SOLD_OUT",
+            })),
         }))
         .filter((c) => c.items.length > 0),
     };

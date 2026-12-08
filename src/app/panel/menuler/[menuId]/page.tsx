@@ -5,6 +5,8 @@ import { orNotFound } from "@/server/page";
 import { getMenuForEditor } from "@/server/services/menu";
 import { MenuEditor } from "./menu-editor";
 import { MenuActions } from "./menu-actions";
+import { MenuTools } from "./menu-tools";
+import { aiEnabled } from "@/server/ai/openrouter";
 
 export const metadata: Metadata = { title: "Menü düzenle" };
 
@@ -27,7 +29,12 @@ export default async function MenuPage({ params }: PageProps<"/panel/menuler/[me
         }
         actions={<MenuActions menuId={menu.id} name={menu.name} inUse={menu.branches.length > 0} />}
       />
-      <MenuEditor menu={menu} />
+      <MenuTools
+        menuId={menu.id}
+        ai={aiEnabled()}
+        missingDescriptions={menu.categories.reduce((n, c) => n + c.items.filter((i) => !i.description).length, 0)}
+      />
+      <MenuEditor menu={menu} ai={aiEnabled()} />
     </>
   );
 }

@@ -15,7 +15,7 @@ export default async function robots(): Promise<MetadataRoute.Robots> {
     rules: {
       userAgent: "*",
       allow: ["/", "/m/"],
-      disallow: ["/panel", "/sube", "/platform", "/sec", "/abonelik", "/yetkisiz", "/api/", "/m/*/masa/"],
+      disallow: ["/panel", "/sube", "/platform", "/sec", "/abonelik", "/yetkisiz", "/yazdir", "/api/", "/m/*/masa/"],
     },
     sitemap: `${url}/sitemap.xml`,
     host: url,

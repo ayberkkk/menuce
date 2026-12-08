@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { ImagePlus, Trash2 } from "lucide-react";
+import { ImagePlus, Loader2, Sparkles, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -12,6 +12,7 @@ import { Field } from "@/components/app/field";
 import { NativeSelect } from "@/components/app/native-select";
 import { ConfirmAction } from "@/components/app/confirm-action";
 import { useServerAction } from "@/hooks/use-server-action";
+import { hhmmToMinutes, minutesToHHMM } from "@/lib/campaign";
 import { kurusToInput, parseLiraToKurus } from "@/lib/money";
 import { ALLERGENS, SUGGESTED_TAGS } from "@/lib/schemas";
 import { cn } from "@/lib/utils";
@@ -22,12 +23,24 @@ import {
   setMenuItemImageAction,
   updateMenuItemAction,
 } from "@/features/menu/actions";
+import { suggestDescriptionAction } from "@/features/menu/ai-actions";
 import type { MenuEditorData } from "@/server/services/menu";
 
 type Item = MenuEditorData["categories"][number]["items"][number];
 type Allergen = (typeof ALLERGENS)[number];
 
+const WEEK = [
+  { d: 1, label: "Pzt" },
+  { d: 2, label: "Sal" },
+  { d: 3, label: "Çar" },
+  { d: 4, label: "Per" },
+  { d: 5, label: "Cum" },
+  { d: 6, label: "Cmt" },
+  { d: 7, label: "Paz" },
+];
+
 export function ItemDialog({
+  ai = false,
   menuId,
   categories,
   categoryId,
@@ -35,6 +48,7 @@ export function ItemDialog({
   open,
   onOpenChange,
 }: {
+  ai?: boolean;
   menuId: string;
   categories: { id: string; name: string }[];
   categoryId: string;
@@ -51,6 +65,7 @@ export function ItemDialog({
         {open && (
           <ItemForm
             key={item?.id ?? "new"}
+            ai={ai}
             menuId={menuId}
             categories={categories}
             categoryId={categoryId}
@@ -64,12 +79,14 @@ export function ItemDialog({
 }
 
 function ItemForm({
+  ai,
   menuId,
   categories,
   categoryId,
   item,
   onDone,
 }: {
+  ai: boolean;
   menuId: string;
   categories: { id: string; name: string }[];
   categoryId: string;
@@ -86,6 +103,22 @@ function ItemForm({
   const [isVisible, setIsVisible] = useState(item?.isVisible ?? true);
   const [targetCategory, setTargetCategory] = useState(categoryId);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const writer = useServerAction();
+  // Saatli fırsat
+  const [campaignOn, setCampaignOn] = useState(item ? item.campaignStart !== null : false);
+  const [campaignLabel, setCampaignLabel] = useState(item?.campaignLabel ?? "");
+  const [campaignPrice, setCampaignPrice] = useState(item?.campaignPriceKurus != null ? kurusToInput(item.campaignPriceKurus) : "");
+  const [campaignDays, setCampaignDays] = useState<number[]>(item?.campaignDays ?? []);
+  const [campaignStart, setCampaignStart] = useState(item?.campaignStart != null ? minutesToHHMM(item.campaignStart) : "17:00");
+  const [campaignEnd, setCampaignEnd] = useState(item?.campaignEnd != null ? minutesToHHMM(item.campaignEnd) : "19:00");
+  const [campaignOnly, setCampaignOnly] = useState(item?.campaignOnly ?? false);
+
+  function writeWithAi() {
+    const categoryName = categories.find((c) => c.id === targetCategory)?.name;
+    writer.run(() => suggestDescriptionAction({ name, category: categoryName, tags, current: description || undefined }), {
+      onSuccess: (text) => setDescription(text),
+    });
+  }
 
   function toggle<T>(list: T[], value: T) {
     return list.includes(value) ? list.filter((v) => v !== value) : [...list, value];
@@ -99,7 +132,43 @@ function ItemForm({
       return;
     }
     const allTags = customTag.trim() ? [...new Set([...tags, customTag.trim().toLocaleLowerCase("tr")])] : tags;
-    const data = { name, description, priceKurus, allergens, tags: allTags, isVisible };
+    let campaign = {
+      campaignLabel: null as string | null,
+      campaignPriceKurus: null as number | null,
+      campaignDays: [] as number[],
+      campaignStart: null as number | null,
+      campaignEnd: null as number | null,
+      campaignOnly: false,
+    };
+    if (campaignOn) {
+      const start = hhmmToMinutes(campaignStart);
+      const end = hhmmToMinutes(campaignEnd);
+      if (start === null || end === null) {
+        setErrors({ campaignStart: "Saatleri SS:DD biçiminde girin (ör. 17:00)" });
+        return;
+      }
+      let cp: number | null = null;
+      if (campaignPrice.trim()) {
+        cp = parseLiraToKurus(campaignPrice);
+        if (cp === null) {
+          setErrors({ campaignPriceKurus: "Geçerli bir fiyat girin" });
+          return;
+        }
+      }
+      if (cp === null && !campaignOnly) {
+        setErrors({ campaignPriceKurus: "Fırsat fiyatı girin ya da \"yalnızca bu saatlerde satılır\"ı işaretleyin" });
+        return;
+      }
+      campaign = {
+        campaignLabel: campaignLabel.trim() || null,
+        campaignPriceKurus: cp,
+        campaignDays: campaignDays.length === 7 ? [] : campaignDays,
+        campaignStart: start,
+        campaignEnd: end,
+        campaignOnly,
+      };
+    }
+    const data = { name, description, priceKurus, allergens, tags: allTags, isVisible, ...campaign };
     setErrors({});
     run<unknown>(
       async () => {
@@ -129,6 +198,15 @@ function ItemForm({
           maxLength={500}
           rows={2}
         />
+        {ai && (
+          <div className="flex items-center gap-2">
+            <Button type="button" variant="outline" size="sm" onClick={writeWithAi} disabled={writer.pending || !name.trim()}>
+              {writer.pending ? <Loader2 className="animate-spin" /> : <Sparkles />}
+              {description ? "Yapay zekâ ile yeniden yaz" : "Yapay zekâ ile yaz"}
+            </Button>
+            <span className="text-xs text-muted-foreground">Öneriyi düzenleyip kaydedin; içeriği kontrol etmeyi unutmayın.</span>
+          </div>
+        )}
       </Field>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Fiyat (₺)" htmlFor="item-price" error={errors.priceKurus}>
@@ -189,6 +267,58 @@ function ItemForm({
           placeholder="Başka bir etiket yazın (isteğe bağlı)"
           maxLength={30}
         />
+      </fieldset>
+
+      <fieldset className="flex flex-col gap-3 rounded-lg border p-3">
+        <label className="flex items-center justify-between gap-3">
+          <span>
+            <span className="block text-sm font-medium">Saatli fırsat</span>
+            <span className="block text-sm text-muted-foreground">Belirli gün ve saatlerde indirimli fiyat ya da yalnızca o saatlerde satış (ör. happy hour)</span>
+          </span>
+          <Switch checked={campaignOn} onCheckedChange={setCampaignOn} />
+        </label>
+        {campaignOn && (
+          <>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label="Fırsat adı (isteğe bağlı)" htmlFor="c-label" error={errors.campaignLabel}>
+                <Input id="c-label" value={campaignLabel} onChange={(e) => setCampaignLabel(e.target.value)} maxLength={40} placeholder="Happy hour" />
+              </Field>
+              <Field label="Fırsat fiyatı (₺)" htmlFor="c-price" error={errors.campaignPriceKurus} hint="Boş bırakılırsa fiyat değişmez">
+                <Input id="c-price" value={campaignPrice} onChange={(e) => setCampaignPrice(e.target.value)} inputMode="decimal" placeholder="99,90" />
+              </Field>
+              <Field label="Başlangıç" htmlFor="c-start" error={errors.campaignStart}>
+                <Input id="c-start" type="time" value={campaignStart} onChange={(e) => setCampaignStart(e.target.value)} required />
+              </Field>
+              <Field label="Bitiş" htmlFor="c-end" error={errors.campaignEnd} hint="Gece yarısını geçebilir (ör. 22:00–02:00)">
+                <Input id="c-end" type="time" value={campaignEnd} onChange={(e) => setCampaignEnd(e.target.value)} required />
+              </Field>
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <span className="text-sm font-medium">Günler</span>
+              <div className="flex flex-wrap gap-1.5" role="group" aria-label="Fırsat günleri">
+                {WEEK.map((w) => (
+                  <button
+                    key={w.d}
+                    type="button"
+                    aria-pressed={campaignDays.includes(w.d)}
+                    onClick={() => setCampaignDays((l) => toggle(l, w.d))}
+                    className={cn(
+                      "h-9 min-w-11 rounded-full border px-3 text-sm transition",
+                      campaignDays.includes(w.d) ? "border-primary bg-primary text-primary-foreground" : "hover:bg-muted",
+                    )}
+                  >
+                    {w.label}
+                  </button>
+                ))}
+              </div>
+              <span className="text-xs text-muted-foreground">Hiçbiri seçilmezse her gün geçerlidir. Saatler Türkiye saatidir.</span>
+            </div>
+            <label className="flex items-center gap-2 text-sm">
+              <Checkbox checked={campaignOnly} onCheckedChange={(v) => setCampaignOnly(!!v)} />
+              Yalnızca bu saatlerde satılır (diğer saatlerde menüde görünmez)
+            </label>
+          </>
+        )}
       </fieldset>
 
       <label className="flex items-center justify-between gap-3 rounded-lg border p-3">

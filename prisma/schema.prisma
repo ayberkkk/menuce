@@ -64,26 +64,33 @@ model Membership {
 // ───────────── Restoran / şube ─────────────
 
 model Restaurant {
-  id           String      @id @default(cuid())
-  slug         String      @unique
-  name         String
-  isActive     Boolean     @default(true)
-  logoPath     String?
-  primaryColor String      @default("#0F766E")
-  accentColor  String      @default("#F59E0B")
+  id              String      @id @default(cuid())
+  slug            String      @unique
+  name            String
+  isActive        Boolean     @default(true)
+  logoPath        String?
+  primaryColor    String      @default("#0F766E")
+  accentColor     String      @default("#F59E0B")
   // QR menü görünümü (restoran geneli)
-  coverPath    String?
-  welcomeText  String?
-  instagram    String? // kullanıcı adı, @ olmadan
-  menuTheme    MenuTheme   @default(LIGHT)
-  menuLayout   MenuLayout  @default(LIST)
-  menuCorners  MenuCorners @default(ROUND)
+  coverPath       String?
+  welcomeText     String?
+  instagram       String? // kullanıcı adı, @ olmadan
+  // QR menünün altındaki bağlantılar (boşsa gösterilmez)
+  googleReviewUrl String?
+  yemeksepetiUrl  String?
+  getirUrl        String?
+  trendyolUrl     String?
+  // QR menüde Türkçeye ek olarak sunulan diller (ISO kodları: en, ar, ru, de …)
+  menuLanguages   String[]    @default([])
+  menuTheme       MenuTheme   @default(LIGHT)
+  menuLayout      MenuLayout  @default(LIST)
+  menuCorners     MenuCorners @default(ROUND)
   // Abonelik: kayıtta 7 gün deneme, sonra aylık ücret (elle onaylanır). Erişim = max(trialEndsAt, paidUntil).
   // Varsayılan yalnızca eski kayıtlar ve testler için; kod TRIAL_DAYS ile kendisi yazar (src/lib/subscription.ts).
-  trialEndsAt  DateTime    @default(dbgenerated("(now() + '7 days'::interval)"))
-  paidUntil    DateTime?
-  createdAt    DateTime    @default(now())
-  updatedAt    DateTime    @updatedAt
+  trialEndsAt     DateTime    @default(dbgenerated("(now() + '7 days'::interval)"))
+  paidUntil       DateTime?
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
 
   users       User[]
   memberships Membership[]
@@ -111,11 +118,12 @@ model Branch {
   createdAt    DateTime   @default(now())
   updatedAt    DateTime   @updatedAt
 
-  memberships Membership[]
-  tables      Table[]
-  overrides   BranchItemOverride[]
-  checks      Check[]
+  memberships    Membership[]
+  tables         Table[]
+  overrides      BranchItemOverride[]
+  checks         Check[]
   customerOrders CustomerOrder[]
+  visitStats     MenuVisitStat[]
 
   @@unique([restaurantId, slug])
   @@unique([id, restaurantId])
@@ -147,6 +155,8 @@ model Category {
   sortOrder    Int
   isVisible    Boolean    @default(true)
   imagePath    String?
+  /// { "en": { "name": "…" }, … }
+  translations Json       @default("{}")
   menu         Menu       @relation(fields: [menuId, restaurantId], references: [id, restaurantId], onDelete: Cascade)
   items        MenuItem[]
 
@@ -155,21 +165,32 @@ model Category {
 }
 
 model MenuItem {
-  id           String               @id @default(cuid())
-  restaurantId String
-  categoryId   String
-  name         String
-  description  String?
-  priceKurus   Int
-  imagePath    String?
-  allergens    String[]
-  tags         String[]
-  sortOrder    Int
-  isVisible    Boolean              @default(true)
-  category     Category             @relation(fields: [categoryId, restaurantId], references: [id, restaurantId], onDelete: Cascade)
-  overrides    BranchItemOverride[]
-  createdAt    DateTime             @default(now())
-  updatedAt    DateTime             @updatedAt
+  id                 String               @id @default(cuid())
+  restaurantId       String
+  categoryId         String
+  name               String
+  description        String?
+  priceKurus         Int
+  imagePath          String?
+  allergens          String[]
+  tags               String[]
+  sortOrder          Int
+  isVisible          Boolean              @default(true)
+  /// { "en": { "name": "…", "description": "…" }, … } — Türkçe asıl metin name/description'dadır
+  translations       Json                 @default("{}")
+  // Saatli fırsat: seçili günlerde (1=Pzt … 7=Paz) ve saat aralığında (gece yarısından dakika,
+  // Türkiye saati) geçerli. Fiyat verilmişse o aralıkta o fiyattan satılır; campaignOnly ise ürün
+  // yalnızca bu aralıkta menüde görünür ve sipariş edilebilir.
+  campaignLabel      String?
+  campaignPriceKurus Int?
+  campaignDays       Int[]                @default([])
+  campaignStart      Int?
+  campaignEnd        Int?
+  campaignOnly       Boolean              @default(false)
+  category           Category             @relation(fields: [categoryId, restaurantId], references: [id, restaurantId], onDelete: Cascade)
+  overrides          BranchItemOverride[]
+  createdAt          DateTime             @default(now())
+  updatedAt          DateTime             @updatedAt
 
   @@unique([id, restaurantId])
   @@index([categoryId, sortOrder])
@@ -216,19 +237,19 @@ model BranchItemOverride {
 // ───────────── Masa / adisyon / sipariş ─────────────
 
 model Table {
-  id           String   @id @default(cuid())
-  restaurantId String
-  branchId     String
-  name         String // "12", "B3"
-  section      String   @default("Salon") // Salon, Bahçe, Teras...
-  sortOrder    Int
-  isActive     Boolean  @default(true)
+  id             String          @id @default(cuid())
+  restaurantId   String
+  branchId       String
+  name           String // "12", "B3"
+  section        String          @default("Salon") // Salon, Bahçe, Teras...
+  sortOrder      Int
+  isActive       Boolean         @default(true)
   // Masa QR'ındaki gizli anahtar; yenilenince eski kart çalışmaz
-  qrToken      String   @unique @default(dbgenerated("replace((gen_random_uuid())::text, '-'::text, ''::text)"))
-  branch       Branch   @relation(fields: [branchId, restaurantId], references: [id, restaurantId])
-  checks       Check[]
+  qrToken        String          @unique @default(dbgenerated("replace((gen_random_uuid())::text, '-'::text, ''::text)"))
+  branch         Branch          @relation(fields: [branchId, restaurantId], references: [id, restaurantId])
+  checks         Check[]
   customerOrders CustomerOrder[]
-  createdAt    DateTime @default(now())
+  createdAt      DateTime        @default(now())
 
   @@unique([branchId, name])
   @@unique([id, restaurantId])
@@ -417,28 +438,53 @@ enum CustomerOrderStatus {
 
 /// Müşterinin masa QR'ından gönderdiği sipariş isteği. Onaylanınca gerçek Order oluşur.
 model CustomerOrder {
-  id               String              @id @default(cuid())
-  restaurantId     String
-  branchId         String
-  tableId          String
-  status           CustomerOrderStatus @default(PENDING)
+  id              String              @id @default(cuid())
+  restaurantId    String
+  branchId        String
+  tableId         String
+  status          CustomerOrderStatus @default(PENDING)
   /// [{ menuItemId, name, priceKurus, quantity, note }] — gönderildiği andaki ad/fiyat (bilgi amaçlı;
   /// onayda fiyat yeniden menüden alınır)
-  items            Json
-  totalKurus       Int
-  note             String?
+  items           Json
+  totalKurus      Int
+  note            String?
   /// Müşteri cihazının istek kimliği: çift dokunma ikinci istek yazmaz
-  clientRequestId  String
-  orderId          String?
-  decidedById      String?
-  decidedAt        DateTime?
-  rejectReason     String?
-  createdAt        DateTime            @default(now())
-  branch           Branch              @relation(fields: [branchId, restaurantId], references: [id, restaurantId])
-  table            Table               @relation(fields: [tableId, restaurantId], references: [id, restaurantId])
+  clientRequestId String
+  orderId         String?
+  decidedById     String?
+  decidedAt       DateTime?
+  rejectReason    String?
+  createdAt       DateTime            @default(now())
+  branch          Branch              @relation(fields: [branchId, restaurantId], references: [id, restaurantId])
+  table           Table               @relation(fields: [tableId, restaurantId], references: [id, restaurantId])
 
   @@unique([id, restaurantId])
   @@unique([restaurantId, clientRequestId])
   @@index([branchId, status, createdAt])
   @@index([tableId, createdAt])
+}
+
+enum VisitSource {
+  QR // şube QR kodu (?k=qr)
+  TABLE // masa QR'ı (sipariş sayfası)
+  GOOGLE // Google arama / Haritalar
+  LINK // diğer bağlantılar, Instagram, doğrudan
+}
+
+/// QR menü açılış sayacı: şube × gün × saat × kaynak başına tek satır (kişisel veri tutulmaz)
+model MenuVisitStat {
+  id           String      @id @default(cuid())
+  restaurantId String
+  branchId     String
+  /// Türkiye saatine göre gün
+  day          DateTime    @db.Date
+  /// 0–23, Türkiye saati
+  hour         Int
+  source       VisitSource
+  count        Int         @default(0)
+  branch       Branch      @relation(fields: [branchId, restaurantId], references: [id, restaurantId], onDelete: Cascade)
+
+  @@unique([id, restaurantId])
+  @@unique([branchId, day, hour, source])
+  @@index([restaurantId, day])
 }

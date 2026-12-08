@@ -58,6 +58,9 @@ services:
       MENUCE_NOTIFY_EMAIL: ${MENUCE_NOTIFY_EMAIL:-}
       MENUCE_BILLING: ${MENUCE_BILLING:-}
       MENUCE_PAYMENT_INFO: ${MENUCE_PAYMENT_INFO:-}
+      # Yapay zekâ (OpenRouter ücretsiz modelleri); boşsa yapay zekâ düğmeleri gizlenir
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      OPENROUTER_MODEL: ${OPENROUTER_MODEL:-}
       TZ: Europe/Istanbul
     volumes:
       - uploads:/data/uploads

@@ -2,6 +2,7 @@
 
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { Search } from "lucide-react";
+import { allergenName, ui, type DisplayLanguage } from "@/lib/menu-languages";
 import { formatKurus } from "@/lib/money";
 import { cn } from "@/lib/utils";
 import type { PublicCategory, PublicMenuAppearance, PublicMenuItem } from "@/server/services/public/menu";
@@ -31,11 +32,14 @@ export function MenuBrowser({
   categories,
   layout = "LIST",
   preview = false,
+  lang = "tr",
 }: {
   categories: PublicCategory[];
   layout?: Layout;
   /** Paneldeki önizleme: kaydırma takibi kapsayıcıya göre yapılır */
   preview?: boolean;
+  /** Arayüz metinlerinin dili (ürün metinleri zaten çevrilmiş gelir) */
+  lang?: DisplayLanguage;
 }) {
   const [query, setQuery] = useState("");
   const [searching, setSearching] = useState(false);
@@ -64,6 +68,7 @@ export function MenuBrowser({
         searching={searching}
         query={query}
         preview={preview}
+        lang={lang}
         onQuery={setQuery}
         onSearch={(on) => {
           setSearching(on);
@@ -73,11 +78,13 @@ export function MenuBrowser({
 
       <main className="mx-auto w-full max-w-2xl flex-1 pb-12">
         {total === 0 ? (
-          <p className="px-5 py-20 text-center text-[var(--m-mut)]">Menü hazırlanıyor. Lütfen daha sonra tekrar bakın.</p>
+          <p className="px-5 py-20 text-center text-[var(--m-mut)]">{ui(lang, "preparing")}</p>
         ) : shown.length === 0 ? (
           <div className="px-5 py-16 text-center">
-            <p className="font-heading text-lg font-bold">Sonuç yok</p>
-            <p className="mt-1 text-sm text-[var(--m-mut)]">&quot;{query.trim()}&quot; ile eşleşen ürün bulunamadı.</p>
+            <p className="font-heading text-lg font-bold">{ui(lang, "noResults")}</p>
+            <p className="mt-1 text-sm text-[var(--m-mut)]">
+              &quot;{query.trim()}&quot; {ui(lang, "noMatch")}
+            </p>
           </div>
         ) : (
           shown.map((category, ci) => (
@@ -92,24 +99,26 @@ export function MenuBrowser({
                 <h2 id={`b-${category.id}`} className="font-heading text-[22px] font-bold tracking-[-0.02em]">
                   {category.name}
                 </h2>
-                <span className="text-[12px] text-[var(--m-mut)] tabular-nums">{category.items.length} ürün</span>
+                <span className="text-[12px] text-[var(--m-mut)] tabular-nums">
+                  {category.items.length} {ui(lang, "products")}
+                </span>
               </div>
               {layout === "GRID" ? (
                 <ul className="grid grid-cols-2 gap-x-3 gap-y-5 px-5 pt-3">
                   {category.items.map((item, ii) => (
-                    <ItemTile key={item.id} item={item} eager={ci === 0 && ii < 4} />
+                    <ItemTile key={item.id} item={item} eager={ci === 0 && ii < 4} lang={lang} />
                   ))}
                 </ul>
               ) : layout === "CARDS" ? (
                 <ul className="flex flex-col gap-6 px-5 pt-3">
                   {category.items.map((item, ii) => (
-                    <ItemCard key={item.id} item={item} eager={ci === 0 && ii < 2} />
+                    <ItemCard key={item.id} item={item} eager={ci === 0 && ii < 2} lang={lang} />
                   ))}
                 </ul>
               ) : (
                 <ul className="divide-y divide-[var(--m-line)]">
                   {category.items.map((item, ii) => (
-                    <ItemRow key={item.id} item={item} eager={ci === 0 && ii < 4} />
+                    <ItemRow key={item.id} item={item} eager={ci === 0 && ii < 4} lang={lang} />
                   ))}
                 </ul>
               )}
@@ -123,20 +132,32 @@ export function MenuBrowser({
 
 function Price({ item, className }: { item: PublicMenuItem; className?: string }) {
   return (
-    <span className={cn("font-semibold tabular-nums", item.soldOut && "text-[var(--m-mut)] line-through", className)}>
-      {formatKurus(item.priceKurus)}
+    <span className={cn("inline-flex items-baseline gap-1.5", className)}>
+      <span className={cn("font-semibold tabular-nums", item.soldOut && "text-[var(--m-mut)] line-through")}>{formatKurus(item.priceKurus)}</span>
+      {item.regularPriceKurus !== undefined && (
+        // Saatli fırsat: eski fiyat üstü çizili
+        <s className="text-[0.85em] font-normal text-[var(--m-mut)] tabular-nums">{formatKurus(item.regularPriceKurus)}</s>
+      )}
     </span>
   );
 }
 
-function SoldOut() {
+function SoldOut({ lang }: { lang: DisplayLanguage }) {
   return (
-    <span className="rounded-[var(--m-r-pill)] bg-[var(--m-fg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--m-bg)]">Tükendi</span>
+    <span className="rounded-[var(--m-r-pill)] bg-[var(--m-fg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--m-bg)]">{ui(lang, "soldOut")}</span>
+  );
+}
+
+/** Fırsat etiketi ("Happy hour"): yalnızca fırsat şu an geçerliyken */
+function CampaignBadge({ item }: { item: PublicMenuItem }) {
+  if (!item.campaignLabel) return null;
+  return (
+    <span className="rounded-[var(--m-r-pill)] bg-[var(--brand)] px-2 py-0.5 text-[11px] font-semibold text-[var(--brand-fg)]">{item.campaignLabel}</span>
   );
 }
 
 /** Etiketler (vejetaryen, acılı …) ve alerjenler: ikisi de görünür, alerjen ayrı satırda. */
-function Facts({ item, compact = false }: { item: PublicMenuItem; compact?: boolean }) {
+function Facts({ item, compact = false, lang }: { item: PublicMenuItem; compact?: boolean; lang: DisplayLanguage }) {
   const tags = compact ? item.tags.slice(0, 2) : item.tags;
   if (tags.length === 0 && item.allergens.length === 0) return null;
   return (
@@ -152,7 +173,7 @@ function Facts({ item, compact = false }: { item: PublicMenuItem; compact?: bool
       )}
       {item.allergens.length > 0 && (
         <p className="text-[12px] leading-snug text-[var(--m-mut)]">
-          <span className="font-semibold">Alerjen:</span> {item.allergens.join(", ")}
+          <span className="font-semibold">{ui(lang, "allergen")}:</span> {item.allergens.map((a) => allergenName(lang, a)).join(", ")}
         </p>
       )}
     </div>
@@ -198,7 +219,7 @@ function Photo({
   );
 }
 
-function ItemRow({ item, eager }: { item: PublicMenuItem; eager: boolean }) {
+function ItemRow({ item, eager, lang }: { item: PublicMenuItem; eager: boolean; lang: DisplayLanguage }) {
   return (
     <li className="flex gap-4 px-5 py-5">
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
@@ -206,16 +227,17 @@ function ItemRow({ item, eager }: { item: PublicMenuItem; eager: boolean }) {
         {item.description && <p className="text-[14px] leading-relaxed text-[var(--m-mut)]">{item.description}</p>}
         <div className="flex flex-wrap items-center gap-2 pt-0.5">
           <Price item={item} className="text-[16px]" />
-          {item.soldOut && <SoldOut />}
+          <CampaignBadge item={item} />
+          {item.soldOut && <SoldOut lang={lang} />}
         </div>
-        <Facts item={item} />
+        <Facts item={item} lang={lang} />
       </div>
       <Photo item={item} eager={eager} className="size-[124px]" sizes={{ width: 124, height: 124 }} />
     </li>
   );
 }
 
-function ItemCard({ item, eager }: { item: PublicMenuItem; eager: boolean }) {
+function ItemCard({ item, eager, lang }: { item: PublicMenuItem; eager: boolean; lang: DisplayLanguage }) {
   return (
     <li className="flex flex-col gap-3">
       <Photo item={item} eager={eager} className="aspect-[4/3] w-full" />
@@ -224,19 +246,20 @@ function ItemCard({ item, eager }: { item: PublicMenuItem; eager: boolean }) {
           <h3 className={cn("text-[18px] leading-snug font-semibold text-balance", item.soldOut && "text-[var(--m-mut)]")}>{item.name}</h3>
           <Price item={item} className="shrink-0 text-[16px]" />
         </div>
-        {item.soldOut && (
-          <div>
-            <SoldOut />
+        {(item.soldOut || item.campaignLabel) && (
+          <div className="flex flex-wrap gap-1.5">
+            <CampaignBadge item={item} />
+            {item.soldOut && <SoldOut lang={lang} />}
           </div>
         )}
         {item.description && <p className="text-[14px] leading-relaxed text-[var(--m-mut)]">{item.description}</p>}
-        <Facts item={item} />
+        <Facts item={item} lang={lang} />
       </div>
     </li>
   );
 }
 
-function ItemTile({ item, eager }: { item: PublicMenuItem; eager: boolean }) {
+function ItemTile({ item, eager, lang }: { item: PublicMenuItem; eager: boolean; lang: DisplayLanguage }) {
   return (
     <li className="flex min-w-0 flex-col gap-2">
       <Photo item={item} eager={eager} className="aspect-square w-full" />
@@ -244,10 +267,11 @@ function ItemTile({ item, eager }: { item: PublicMenuItem; eager: boolean }) {
         <h3 className={cn("text-[15px] leading-snug font-semibold", item.soldOut && "text-[var(--m-mut)]")}>{item.name}</h3>
         <div className="flex flex-wrap items-center gap-1.5">
           <Price item={item} className="text-[15px]" />
-          {item.soldOut && <SoldOut />}
+          <CampaignBadge item={item} />
+          {item.soldOut && <SoldOut lang={lang} />}
         </div>
         {item.description && <p className="line-clamp-3 text-[13px] leading-snug text-[var(--m-mut)]">{item.description}</p>}
-        <Facts item={item} compact />
+        <Facts item={item} compact lang={lang} />
       </div>
     </li>
   );
@@ -259,6 +283,7 @@ function CategoryBar({
   searching,
   query,
   preview,
+  lang,
   onQuery,
   onSearch,
 }: {
@@ -266,6 +291,7 @@ function CategoryBar({
   searching: boolean;
   query: string;
   preview: boolean;
+  lang: DisplayLanguage;
   onQuery: (q: string) => void;
   onSearch: (on: boolean) => void;
 }) {
@@ -333,14 +359,14 @@ function CategoryBar({
                 type="search"
                 value={query}
                 onChange={(e) => onQuery(e.target.value)}
-                placeholder="Menüde ara"
-                aria-label="Menüde ara"
+                placeholder={ui(lang, "search")}
+                aria-label={ui(lang, "search")}
                 enterKeyHint="search"
                 className="min-w-0 flex-1 bg-transparent text-[16px] outline-none placeholder:text-[var(--m-mut)]"
               />
             </div>
             <button type="button" onClick={() => onSearch(false)} className="h-11 shrink-0 rounded-full px-3 text-sm font-semibold">
-              Vazgeç
+              {ui(lang, "cancel")}
             </button>
           </>
         ) : (
@@ -348,7 +374,7 @@ function CategoryBar({
             <button
               type="button"
               onClick={() => onSearch(true)}
-              aria-label="Menüde ara"
+              aria-label={ui(lang, "search")}
               className="grid size-11 shrink-0 place-items-center rounded-[var(--m-r-pill)] bg-[var(--m-soft)]"
             >
               <Search className="size-[18px]" />

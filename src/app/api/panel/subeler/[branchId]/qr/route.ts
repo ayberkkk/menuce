@@ -35,7 +35,8 @@ export async function GET(request: NextRequest, { params }: RouteContext<"/api/p
   if (tableId && !table) return NextResponse.json({ error: "Masa bulunamadı" }, { status: 404 });
   const url = table
     ? base + publicTablePath(info.restaurantSlug, info.branchSlug, table.token)
-    : base + publicMenuPath(info.restaurantSlug, info.branchSlug);
+    : // ?k=qr: menü ziyaret istatistiğinde "QR kod" kaynağı olarak sayılır
+      base + publicMenuPath(info.restaurantSlug, info.branchSlug) + "?k=qr";
   const format = request.nextUrl.searchParams.get("bicim") === "pdf" ? "pdf" : "png";
   const download = request.nextUrl.searchParams.get("indir") !== "0";
   const baseName = `menuce-qr-${info.restaurantSlug}-${info.branchSlug}${table ? `-masa-${table.name.replace(/[^A-Za-z0-9-]+/g, "")}` : ""}`;

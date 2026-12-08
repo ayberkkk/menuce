@@ -19,6 +19,7 @@ const NAV: AdminNavGroup[] = [
     label: "ANALİZ",
     items: [
       { href: "/panel/raporlar", label: "Raporlar", icon: "chart" },
+      { href: "/panel/ziyaretler", label: "Menü ziyaretleri", icon: "visits" },
       { href: "/panel/denetim", label: "Denetim kaydı", icon: "audit" },
     ],
   },

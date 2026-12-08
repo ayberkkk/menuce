@@ -7,10 +7,12 @@ import { Eye, EyeOff, ImagePlus, Loader2, Pencil, Plus, Trash2, X } from "lucide
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
 import { ConfirmAction } from "@/components/app/confirm-action";
 import { DragHandle, SortableList } from "@/components/app/sortable";
 import { EmptyState } from "@/components/app/page-header";
 import { useServerAction } from "@/hooks/use-server-action";
+import { describeCampaignWindow, hasCampaign } from "@/lib/campaign";
 import { formatKurus } from "@/lib/money";
 import { cn } from "@/lib/utils";
 import {
@@ -20,6 +22,7 @@ import {
   reorderCategoriesAction,
   reorderMenuItemsAction,
   updateCategoryAction,
+  updateMenuItemAction,
 } from "@/features/menu/actions";
 import type { MenuEditorData } from "@/server/services/menu";
 import { ItemDialog } from "./item-dialog";
@@ -54,7 +57,7 @@ function useOptimisticOrder<T extends { id: string }>(
   return { items: optimistic, reorder, isPending };
 }
 
-export function MenuEditor({ menu }: { menu: MenuEditorData }) {
+export function MenuEditor({ menu, ai = false }: { menu: MenuEditorData; ai?: boolean }) {
   const categories = useOptimisticOrder(menu.categories, (ids) => reorderCategoriesAction(menu.id, ids));
   // Pencere yalnızca kimlikleri tutar; ürün verisi her render'da güncel menüden okunur
   // (görsel yüklenince/kaydedilince pencere de güncellenir).
@@ -107,6 +110,7 @@ export function MenuEditor({ menu }: { menu: MenuEditorData }) {
       )}
       <AddCategory menuId={menu.id} />
       <ItemDialog
+        ai={ai}
         menuId={menu.id}
         categories={categoryOptions}
         categoryId={dialog?.categoryId ?? ""}
@@ -277,6 +281,12 @@ function ItemRow({ menuId, item, onEdit, sortable = true }: { menuId: string; it
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="truncate font-medium">{item.name}</span>
             {!item.isVisible && <Badge variant="secondary">Gizli</Badge>}
+            {hasCampaign(item) && (
+              <Badge variant="outline" className="border-iris text-iris-foreground" title={`Saatli fırsat: ${describeCampaignWindow(item)}`}>
+                {item.campaignLabel || "Fırsat"} · {describeCampaignWindow(item)}
+                {item.campaignPriceKurus !== null && ` · ${formatKurus(item.campaignPriceKurus)}`}
+              </Badge>
+            )}
             {item.tags.map((t) => (
               <Badge key={t} variant="outline">
                 {t}
@@ -287,6 +297,19 @@ function ItemRow({ menuId, item, onEdit, sortable = true }: { menuId: string; it
         </div>
         <span className="shrink-0 font-medium tabular-nums">{formatKurus(item.priceKurus)}</span>
       </button>
+      {/* Menüde göster/gizle: düzenleme penceresini açmadan tek dokunuş */}
+      <Switch
+        checked={item.isVisible}
+        disabled={pending}
+        aria-label={item.isVisible ? `${item.name}: menüde gösteriliyor, gizle` : `${item.name}: menüde gizli, göster`}
+        title={item.isVisible ? "Aktif: menüde görünüyor" : "Pasif: menüde gizli"}
+        onCheckedChange={(v) =>
+          run(() => updateMenuItemAction(menuId, item.id, { isVisible: v }), {
+            success: v ? `${item.name} menüde gösteriliyor` : `${item.name} menüden gizlendi`,
+          })
+        }
+        className="mr-1 shrink-0"
+      />
     </div>
   );
 }

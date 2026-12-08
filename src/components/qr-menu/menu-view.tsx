@@ -1,12 +1,14 @@
 "use client";
 
-import { useState, type CSSProperties } from "react";
-import { AtSign, Clock, MapPin, Phone, Wifi } from "lucide-react";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
+import { AtSign, Bike, Clock, Languages, MapPin, Phone, Star, Wifi } from "lucide-react";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
+import { isRtl, languageInfo, ui, type DisplayLanguage } from "@/lib/menu-languages";
 import type { PublicMenu } from "@/server/services/public/menu";
 import { hasInfo, InfoTiles } from "./info-tiles";
 import { MenuBrowser } from "./menu-browser";
+import { localizeCategories, useMenuLanguage, useMinuteClock } from "./localize";
 import { menuVars } from "./theme";
 import { MenuceMark } from "@/components/site/brand";
 
@@ -22,28 +24,38 @@ export function MenuView({
   menu,
   preview = false,
   banner,
+  visitSource,
 }: {
   menu: PublicMenu;
   preview?: boolean;
   /** Bilgi kartının altında (masa QR'ında masa ve sipariş bilgisi) */
   banner?: React.ReactNode;
+  /** Ziyaret istatistiği için kaynak ipucu (masa QR sayfası "table" verir) */
+  visitSource?: "table";
 }) {
-  const { restaurant, branch, categories } = menu;
+  const { restaurant, branch } = menu;
+  const [lang, setLang] = useMenuLanguage(restaurant.menuLanguages, !preview);
+  const now = useMinuteClock();
+  const categories = useMemo(() => localizeCategories(menu.categories, lang, now), [menu.categories, lang, now]);
   const itemCount = categories.reduce((s, c) => s + c.items.length, 0);
+  useCountVisit(preview ? null : `${restaurant.slug}/${branch.slug}`, visitSource);
 
   return (
     <div
       className="flex min-h-full flex-col bg-[var(--m-bg)] text-[var(--m-fg)]"
       style={menuVars(restaurant) as CSSProperties}
+      lang={lang}
+      dir={isRtl(lang) ? "rtl" : "ltr"}
     >
-      <Header menu={menu} itemCount={itemCount} preview={preview} />
+      <Header menu={menu} itemCount={itemCount} preview={preview} lang={lang} onLang={setLang} />
 
       {/* Gövde, başlığın üstüne hafifçe biner */}
       <div className="relative -mt-5 flex flex-1 flex-col rounded-t-[min(var(--m-r),28px)] bg-[var(--m-bg)]">
         {banner}
         <div className="h-2" aria-hidden />
-        <MenuBrowser categories={categories} layout={restaurant.menuLayout} preview={preview} />
-        <InfoCard menu={menu} />
+        <MenuBrowser categories={categories} layout={restaurant.menuLayout} preview={preview} lang={lang} />
+        <LinkButtons menu={menu} />
+        <InfoCard menu={menu} lang={lang} />
       </div>
 
       <footer className="border-t border-[var(--m-line)] bg-[var(--m-foot)]">
@@ -51,7 +63,7 @@ export function MenuView({
           <p className="font-heading text-base font-bold text-[var(--m-fg)]">
             {restaurant.name} · {branch.name}
           </p>
-          <p className="text-[13px]">Alerjen ve içerik bilgisi için personelimize danışabilirsiniz.</p>
+          <p className="text-[13px]">{ui(lang, "allergenNote")}</p>
           <p className="mt-3 flex items-center gap-1.5 font-mono text-[10px] tracking-[0.08em] uppercase opacity-70">
             <MenuceMark size={16} />
             Menüce · Menün cebinde
@@ -60,6 +72,28 @@ export function MenuView({
       </footer>
     </div>
   );
+}
+
+/**
+ * Menü açılışını bir kez sayar (aynı sekmede yenilemeler sayılmaz). Kişisel veri gönderilmez:
+ * yalnızca hangi menü olduğu ve nereden gelindiği (QR, masa, Google, diğer).
+ */
+function useCountVisit(target: string | null, hint: "table" | undefined) {
+  useEffect(() => {
+    if (!target) return;
+    const key = `menuce:ziyaret:${target}`;
+    try {
+      if (sessionStorage.getItem(key)) return;
+      sessionStorage.setItem(key, "1");
+    } catch {
+      // depolama kapalıysa yine de say
+    }
+    const [r, b] = target.split("/");
+    const k = hint ?? (new URLSearchParams(location.search).get("k") === "qr" ? "qr" : undefined);
+    const body = JSON.stringify({ r, b, k, ref: document.referrer || undefined });
+    const sent = typeof navigator.sendBeacon === "function" && navigator.sendBeacon("/api/ziyaret", new Blob([body], { type: "application/json" }));
+    if (!sent) void fetch("/api/ziyaret", { method: "POST", body, keepalive: true }).catch(() => {});
+  }, [target, hint]);
 }
 
 function initials(name: string) {
@@ -71,7 +105,19 @@ function initials(name: string) {
     .join("");
 }
 
-function Header({ menu, itemCount, preview }: { menu: PublicMenu; itemCount: number; preview: boolean }) {
+function Header({
+  menu,
+  itemCount,
+  preview,
+  lang,
+  onLang,
+}: {
+  menu: PublicMenu;
+  itemCount: number;
+  preview: boolean;
+  lang: DisplayLanguage;
+  onLang: (l: DisplayLanguage) => void;
+}) {
   const { restaurant, branch } = menu;
   const cover = restaurant.coverPath;
   return (
@@ -126,7 +172,9 @@ function Header({ menu, itemCount, preview }: { menu: PublicMenu; itemCount: num
               {itemCount > 0 && (
                 <>
                   <span aria-hidden>·</span>
-                  <span>{itemCount} ürün</span>
+                  <span>
+                    {itemCount} {ui(lang, "products")}
+                  </span>
                 </>
               )}
             </p>
@@ -134,6 +182,7 @@ function Header({ menu, itemCount, preview }: { menu: PublicMenu; itemCount: num
         </div>
         {restaurant.welcomeText && <p className="max-w-[46ch] text-[15px] leading-relaxed whitespace-pre-line opacity-90">{restaurant.welcomeText}</p>}
         <QuickInfo menu={menu} preview={preview} onCover={!!cover} />
+        <LanguageSwitch available={restaurant.menuLanguages} lang={lang} onLang={onLang} onCover={!!cover} />
       </div>
     </header>
   );
@@ -229,13 +278,89 @@ function QuickInfo({ menu, preview, onCover }: { menu: PublicMenu; preview: bool
   );
 }
 
+/** Menü dilleri: yalnızca restoran Türkçeye ek dil açtıysa görünür. */
+function LanguageSwitch({
+  available,
+  lang,
+  onLang,
+  onCover,
+}: {
+  available: readonly string[];
+  lang: DisplayLanguage;
+  onLang: (l: DisplayLanguage) => void;
+  onCover: boolean;
+}) {
+  if (available.length === 0) return null;
+  const options: { code: DisplayLanguage; label: string }[] = [
+    { code: "tr", label: "Türkçe" },
+    ...available.map((c) => ({ code: c as DisplayLanguage, label: languageInfo(c)?.label ?? c })),
+  ];
+  return (
+    <div className="-mx-5 flex items-center gap-1.5 overflow-x-auto px-5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="group" aria-label={ui(lang, "language")}>
+      <Languages className="size-4 shrink-0 opacity-80" aria-hidden />
+      {options.map((o) => (
+        <button
+          key={o.code}
+          type="button"
+          lang={o.code}
+          aria-pressed={lang === o.code}
+          onClick={() => onLang(o.code)}
+          className={cn(
+            "h-8 shrink-0 rounded-[var(--m-r-pill)] px-3 text-[13px] font-semibold transition-colors",
+            lang === o.code
+              ? onCover
+                ? "bg-white text-black"
+                : "bg-[var(--brand-fg)] text-[var(--brand)]"
+              : onCover
+                ? "bg-white/15 text-white"
+                : "bg-[color-mix(in_srgb,var(--brand-fg)_14%,transparent)]",
+          )}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Google yorum ve paket servis bağlantıları (restoran girdiyse). */
+function LinkButtons({ menu }: { menu: PublicMenu }) {
+  const r = menu.restaurant;
+  const links = [
+    r.googleReviewUrl && { href: r.googleReviewUrl, label: "Google'da değerlendirin", icon: <Star className="size-4" aria-hidden />, primary: true },
+    r.yemeksepetiUrl && { href: r.yemeksepetiUrl, label: "Yemeksepeti", icon: <Bike className="size-4" aria-hidden /> },
+    r.getirUrl && { href: r.getirUrl, label: "Getir", icon: <Bike className="size-4" aria-hidden /> },
+    r.trendyolUrl && { href: r.trendyolUrl, label: "Trendyol Yemek", icon: <Bike className="size-4" aria-hidden /> },
+  ].filter((l): l is { href: string; label: string; icon: React.ReactElement; primary?: boolean } => !!l);
+  if (links.length === 0) return null;
+  return (
+    <nav aria-label="Bağlantılar" className="mx-auto flex w-full max-w-2xl flex-wrap gap-2 px-5 pt-2 pb-4">
+      {links.map((l) => (
+        <a
+          key={l.href}
+          href={l.href}
+          target="_blank"
+          rel="noreferrer"
+          className={cn(
+            "flex h-11 items-center gap-2 rounded-[var(--m-r-pill)] px-4 text-[14px] font-semibold transition-opacity active:opacity-70",
+            l.primary ? "bg-[var(--brand)] text-[var(--brand-fg)]" : "bg-[var(--m-soft)] text-[var(--m-fg)]",
+          )}
+        >
+          {l.icon}
+          {l.label}
+        </a>
+      ))}
+    </nav>
+  );
+}
+
 /** Şube bilgileri sayfanın sonunda, kutucuklar halinde. Hiçbiri yoksa görünmez. */
-function InfoCard({ menu }: { menu: PublicMenu }) {
+function InfoCard({ menu, lang }: { menu: PublicMenu; lang: DisplayLanguage }) {
   if (!hasInfo(menu)) return null;
   return (
     <section id="bilgi" aria-labelledby="bilgi-baslik" className="mx-auto w-full max-w-2xl px-5 pt-4 pb-10">
       <h2 id="bilgi-baslik" className="pb-3 font-heading text-xl font-bold tracking-[-0.02em]">
-        Ziyaret bilgileri
+        {ui(lang, "visitInfo")}
       </h2>
       <InfoTiles menu={menu} />
     </section>

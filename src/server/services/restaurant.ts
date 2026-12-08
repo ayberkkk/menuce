@@ -15,7 +15,7 @@ export async function getRestaurantSettings(ctx: TenantContext) {
   const r = await withTenant(ctx, (db) =>
     db.restaurant.findUnique({
       where: { id: ctx.restaurantId },
-      select: { id: true, name: true, slug: true, logoPath: true, primaryColor: true, accentColor: true, trialEndsAt: true, paidUntil: true },
+      select: { id: true, name: true, slug: true, logoPath: true, primaryColor: true, accentColor: true, trialEndsAt: true, paidUntil: true, menuLanguages: true },
     }),
   );
   if (!r) throw new NotFoundError("Restoran");
@@ -58,6 +58,11 @@ const APPEARANCE_SELECT = {
   menuCorners: true,
   welcomeText: true,
   instagram: true,
+  googleReviewUrl: true,
+  yemeksepetiUrl: true,
+  getirUrl: true,
+  trendyolUrl: true,
+  menuLanguages: true,
 } as const;
 
 /**

@@ -9,6 +9,7 @@ import {
   BarChart3,
   BookOpen,
   Building2,
+  Eye,
   ScrollText,
   LayoutDashboard,
   Menu as MenuIcon,
@@ -38,6 +39,7 @@ const ICONS = {
   screen: MonitorSmartphone,
   chart: BarChart3,
   audit: ScrollText,
+  visits: Eye,
   palette: Palette,
 } as const;
 

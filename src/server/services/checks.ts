@@ -15,6 +15,7 @@ import { canVoidAndDiscount, hasBranchRole, type BranchRole, type TenantContext 
 import { withTenant, type TenantDb } from "@/server/db/tenant";
 import { ConflictError, NotFoundError, PermissionError, ValidationError, isUniqueViolation } from "@/server/errors";
 import { publish } from "@/server/realtime/events";
+import { CAMPAIGN_SELECT, effectivePriceKurus, isOutsideCampaignWindow } from "@/lib/campaign";
 import { writeAudit } from "./audit";
 
 /**
@@ -166,16 +167,23 @@ export async function getOrderMenu(ctx: TenantContext, branchId: string) {
         items: {
           where: { isVisible: true },
           orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
-          select: { id: true, name: true, priceKurus: true },
+          select: { id: true, name: true, priceKurus: true, ...CAMPAIGN_SELECT },
         },
       },
     });
+    const now = new Date();
     return categories
       .map((c) => ({
         ...c,
         items: c.items
-          .filter((i) => status.get(i.id) !== "HIDDEN")
-          .map((i) => ({ ...i, soldOut: status.get(i.id) === "SOLD_OUT" })),
+          .filter((i) => status.get(i.id) !== "HIDDEN" && !isOutsideCampaignWindow(i, now))
+          // Garson şu anki satış fiyatını görür (saatli fırsat dahil)
+          .map((i) => ({
+            id: i.id,
+            name: i.name,
+            priceKurus: effectivePriceKurus(i, now),
+            soldOut: status.get(i.id) === "SOLD_OUT",
+          })),
       }))
       .filter((c) => c.items.length > 0);
   });
@@ -445,7 +453,7 @@ export async function placeOrder(
   // Transaction tek bağlantı kullanır: sorgular sırayla çalışmalı (paralel değil)
   const menuItems = await db.menuItem.findMany({
     where: { id: { in: ids }, isVisible: true, category: { isVisible: true, menuId: table.branch.menuId } },
-    select: { id: true, name: true, priceKurus: true },
+    select: { id: true, name: true, priceKurus: true, ...CAMPAIGN_SELECT },
   });
   const overrides = await db.branchItemOverride.findMany({
     where: { branchId: data.branchId, menuItemId: { in: ids } },
@@ -453,12 +461,15 @@ export async function placeOrder(
   });
   const byId = new Map(menuItems.map((m) => [m.id, m]));
   const availability = new Map(overrides.map((o) => [o.menuItemId, o.availability]));
+  // Fiyat siparişin kaydedildiği andaki satış fiyatıdır (saatli fırsat dahil)
+  const now = new Date();
   for (const itemId of ids) {
     const item = byId.get(itemId);
     if (!item || availability.get(itemId) === "HIDDEN") {
       throw new ValidationError("Sepette menüde artık olmayan bir ürün var. Sayfayı yenileyin.");
     }
     if (availability.get(itemId) === "SOLD_OUT") throw new ConflictError(`${item.name} tükendi`);
+    if (isOutsideCampaignWindow(item, now)) throw new ConflictError(`${item.name} şu an satışta değil (yalnızca fırsat saatlerinde)`);
   }
 
   let check = await db.check.findFirst({
@@ -493,7 +504,7 @@ export async function placeOrder(
         orderId: order.id,
         menuItemId: item.id,
         nameSnapshot: item.name,
-        unitPriceKurus: item.priceKurus,
+        unitPriceKurus: effectivePriceKurus(item, now),
         quantity: l.quantity,
         note: l.note,
       };

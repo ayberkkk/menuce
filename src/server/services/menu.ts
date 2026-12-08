@@ -14,6 +14,8 @@ import {
   menuRenameSchema,
   reorderSchema,
 } from "@/lib/schemas";
+import type { Prisma } from "@/generated/prisma/client";
+import { CAMPAIGN_SELECT } from "@/lib/campaign";
 import { writeAudit } from "./audit";
 import { assertAdmin } from "./guards";
 
@@ -75,8 +77,11 @@ export async function getMenuForEditor(ctx: TenantContext, menuId: string) {
                 tags: true,
                 isVisible: true,
                 sortOrder: true,
+                translations: true,
+                ...CAMPAIGN_SELECT,
               },
             },
+            translations: true,
           },
         },
       },
@@ -162,8 +167,11 @@ export async function copyMenu(db: TenantDb, ctx: TenantContext, sourceMenuId: s
               tags: true,
               isVisible: true,
               sortOrder: true,
+              translations: true,
+              ...CAMPAIGN_SELECT,
             },
           },
+          translations: true,
         },
       },
     },
@@ -184,6 +192,7 @@ export async function copyMenu(db: TenantDb, ctx: TenantContext, sourceMenuId: s
     sortOrder: number;
     isVisible: boolean;
     imagePath: string | null;
+    translations: Prisma.InputJsonValue;
   }[] = [];
   const items: {
     id: string;
@@ -197,6 +206,13 @@ export async function copyMenu(db: TenantDb, ctx: TenantContext, sourceMenuId: s
     tags: string[];
     isVisible: boolean;
     sortOrder: number;
+    translations: Prisma.InputJsonValue;
+    campaignLabel: string | null;
+    campaignPriceKurus: number | null;
+    campaignDays: number[];
+    campaignStart: number | null;
+    campaignEnd: number | null;
+    campaignOnly: boolean;
   }[] = [];
 
   for (const c of source.categories) {
@@ -209,11 +225,18 @@ export async function copyMenu(db: TenantDb, ctx: TenantContext, sourceMenuId: s
       sortOrder: c.sortOrder,
       isVisible: c.isVisible,
       imagePath: c.imagePath,
+      translations: (c.translations ?? {}) as Prisma.InputJsonValue,
     });
-    for (const { id: oldId, ...item } of c.items) {
+    for (const { id: oldId, translations, ...item } of c.items) {
       const newId = randomUUID();
       itemIdMap.set(oldId, newId);
-      items.push({ ...item, id: newId, restaurantId: ctx.restaurantId, categoryId });
+      items.push({
+        ...item,
+        translations: (translations ?? {}) as Prisma.InputJsonValue,
+        id: newId,
+        restaurantId: ctx.restaurantId,
+        categoryId,
+      });
     }
   }
   if (categories.length) await db.category.createMany({ data: categories });
@@ -311,9 +334,15 @@ export async function updateMenuItem(
   await withTenant(ctx, async (db) => {
     const before = await db.menuItem.findUnique({
       where: { id: itemId },
-      select: { id: true, name: true, priceKurus: true, category: { select: { menuId: true } } },
+      select: { id: true, name: true, priceKurus: true, campaignPriceKurus: true, category: { select: { menuId: true } } },
     });
     if (!before) throw new NotFoundError("Ürün");
+    // Yalnızca biri gönderildiyse kayıttaki diğeriyle karşılaştır
+    const price = data.priceKurus ?? before.priceKurus;
+    const campaignPrice = data.campaignPriceKurus !== undefined ? data.campaignPriceKurus : before.campaignPriceKurus;
+    if (campaignPrice !== null && campaignPrice >= price) {
+      throw new ValidationError("Fırsat fiyatı normal fiyattan düşük olmalı");
+    }
     await db.menuItem.update({ where: { id: itemId }, data });
     if (data.priceKurus !== undefined && data.priceKurus !== before.priceKurus) {
       await writeAudit(db, ctx, {

@@ -121,6 +121,32 @@ describe("müşteri siparişi gönderme", () => {
   });
 });
 
+describe("müşteri siparişi: saatli fırsat", () => {
+  // 2026-12-07 Pazartesi; Türkiye saati = UTC+3
+  const at = (hhmm: string) => new Date(`2026-12-07T${hhmm}:00+03:00`);
+
+  it("fırsat saatinde fırsat fiyatı, dışında normal fiyat alınır", async () => {
+    await ownerDb.menuItem.update({
+      where: { id: ayran.id },
+      data: { campaignPriceKurus: 3000, campaignDays: [1], campaignStart: 17 * 60, campaignEnd: 19 * 60 },
+    });
+    const inside = await submitTableOrder(R, BR, table.qrToken, cart([{ menuItemId: ayran.id, quantity: 2 }]), at("18:00"));
+    expect(inside.totalKurus).toBe(6000);
+    const outside = await submitTableOrder(R, BR, table.qrToken, cart([{ menuItemId: ayran.id, quantity: 2 }]), at("19:30"));
+    expect(outside.totalKurus).toBe(9000);
+  });
+
+  it("yalnızca fırsat saatinde satılan ürün aralık dışında sipariş edilemez", async () => {
+    await ownerDb.menuItem.update({
+      where: { id: lahmacun.id },
+      data: { campaignOnly: true, campaignStart: 12 * 60, campaignEnd: 15 * 60 },
+    });
+    await expect(submitTableOrder(R, BR, table.qrToken, cart([{ menuItemId: lahmacun.id, quantity: 1 }]), at("16:00"))).rejects.toThrow(ConflictError);
+    const ok = await submitTableOrder(R, BR, table.qrToken, cart([{ menuItemId: lahmacun.id, quantity: 1 }]), at("13:00"));
+    expect(ok.totalKurus).toBe(11000);
+  });
+});
+
 describe("garson onayı", () => {
   it("onaylanınca sipariş kasaya geçer (kaynak QR); müşteri durumu görür", async () => {
     const req = await submitTableOrder(R, BR, table.qrToken, cart([{ menuItemId: ayran.id, quantity: 2 }]));

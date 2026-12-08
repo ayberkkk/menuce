@@ -87,6 +87,11 @@ describe("QR menü — içerik", () => {
       menuCorners: "ROUND",
       welcomeText: null,
       instagram: null,
+      googleReviewUrl: null,
+      yemeksepetiUrl: null,
+      getirUrl: null,
+      trendyolUrl: null,
+      menuLanguages: [],
     });
     expect(menu?.branch).toEqual({
       name: "Merkez",
@@ -118,3 +123,29 @@ describe("QR menü — izolasyon", () => {
     expect(names).toEqual(["a Adana"]);
   });
 });
+
+describe("QR menü — çeviri ve saatli fırsat alanları", () => {
+  it("çeviriler temizlenerek döner; bilinmeyen dil ve boş alan atılır; dil listesi süzülür", async () => {
+    await ownerDb.restaurant.update({ where: { id: a.restaurant.id }, data: { menuLanguages: ["en", "xx", "ar"] } });
+    await ownerDb.menuItem.update({
+      where: { id: a.item.id },
+      data: {
+        translations: { en: { name: " Adana kebab ", description: "" }, xx: { name: "?" }, ar: "bozuk" },
+        campaignLabel: "Happy hour",
+        campaignPriceKurus: 1000,
+        campaignDays: [1, 2],
+        campaignStart: 17 * 60,
+        campaignEnd: 19 * 60,
+      },
+    });
+    await ownerDb.category.update({ where: { id: a.category.id }, data: { translations: { en: { name: "Kebabs" } } } });
+    const menu = await menuFor("a-restoran", "merkez");
+    expect(menu?.restaurant.menuLanguages).toEqual(["en", "ar"]);
+    const cat = menu!.categories.find((c) => c.id === a.category.id)!;
+    expect(cat.translations).toEqual({ en: { name: "Kebabs" } });
+    const item = cat.items.find((i) => i.id === a.item.id)!;
+    expect(item.translations).toEqual({ en: { name: "Adana kebab" } });
+    expect(item).toMatchObject({ campaignLabel: "Happy hour", campaignPriceKurus: 1000, campaignDays: [1, 2], campaignStart: 1020, campaignEnd: 1140, campaignOnly: false });
+  });
+});
+

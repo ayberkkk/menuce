@@ -45,7 +45,7 @@ export default async function TableMenuPage({ params }: Props) {
         initialOrders={orders}
         actions={{ submit: submitTableOrderAction, list: tableOrdersAction }}
       >
-        <MenuView menu={menu} banner={<TableBanner />} />
+        <MenuView menu={menu} banner={<TableBanner />} visitSource="table" />
       </OrderingProvider>
     </div>
   );

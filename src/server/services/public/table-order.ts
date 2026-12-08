@@ -1,5 +1,6 @@
 import "server-only";
 import type { z } from "zod";
+import { CAMPAIGN_SELECT, effectivePriceKurus, isOutsideCampaignWindow } from "@/lib/campaign";
 import { customerOrderSchema } from "@/lib/schemas";
 import { withSystem } from "@/server/db/system";
 import { withTenant } from "@/server/db/tenant";
@@ -157,7 +158,7 @@ export async function submitTableOrder(
           isVisible: true,
           category: { isVisible: true, menuId: branch.menuId },
         },
-        select: { id: true, name: true, priceKurus: true },
+        select: { id: true, name: true, priceKurus: true, ...CAMPAIGN_SELECT },
       });
       const overrides = await db.branchItemOverride.findMany({
         where: { branchId: ref.branchId, menuItemId: { in: ids } },
@@ -176,6 +177,8 @@ export async function submitTableOrder(
         }
         if (availability.get(itemId) === "SOLD_OUT")
           throw new ConflictError(`${item.name} tükendi. Sepetten çıkarın.`);
+        if (isOutsideCampaignWindow(item, now))
+          throw new ConflictError(`${item.name} şu an satışta değil. Sepetten çıkarın.`);
       }
 
       const lines: CustomerOrderLine[] = data.items.map((l) => {
@@ -183,7 +186,7 @@ export async function submitTableOrder(
         return {
           menuItemId: item.id,
           name: item.name,
-          priceKurus: item.priceKurus,
+          priceKurus: effectivePriceKurus(item, now),
           quantity: l.quantity,
           note: l.note,
         };

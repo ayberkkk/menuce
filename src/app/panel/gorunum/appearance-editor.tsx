@@ -35,24 +35,36 @@ const LAYOUTS: Record<Layout, { label: string; hint: string }> = {
 
 const PALETTE = ["#20242A", "#B4321F", "#0F766E", "#1D4ED8", "#7C3AED", "#BE185D", "#B45309", "#3F6212"];
 
+const NO_EXTRAS = {
+  translations: {},
+  campaignLabel: null,
+  campaignPriceKurus: null,
+  campaignDays: [],
+  campaignStart: null,
+  campaignEnd: null,
+  campaignOnly: false,
+};
+
 /** Şube veya menü yoksa önizleme bu örnek veriyle çizilir. */
 const SAMPLE: PublicMenu["categories"] = [
   {
     id: "ornek-1",
     name: "Başlangıçlar",
     imagePath: null,
+    translations: {},
     items: [
-      { id: "o1", name: "Mercimek çorbası", description: "Limon ve kıtır ekmekle", priceKurus: 9500, imagePath: null, allergens: [], tags: ["vegan"], soldOut: false },
-      { id: "o2", name: "Humus", description: "Tahin, nohut, kırmızı biber yağı", priceKurus: 11000, imagePath: null, allergens: [], tags: [], soldOut: false },
+      { id: "o1", name: "Mercimek çorbası", description: "Limon ve kıtır ekmekle", priceKurus: 9500, imagePath: null, allergens: [], tags: ["vegan"], soldOut: false, ...NO_EXTRAS },
+      { id: "o2", name: "Humus", description: "Tahin, nohut, kırmızı biber yağı", priceKurus: 11000, imagePath: null, allergens: [], tags: [], soldOut: false, ...NO_EXTRAS },
     ],
   },
   {
     id: "ornek-2",
     name: "Ana yemekler",
     imagePath: null,
+    translations: {},
     items: [
-      { id: "o3", name: "Izgara köfte", description: "Piyaz ve közlenmiş biberle", priceKurus: 26500, imagePath: null, allergens: [], tags: ["şefin önerisi"], soldOut: false },
-      { id: "o4", name: "Tavuk şiş", description: "Lavaş ve sumaklı soğanla", priceKurus: 22000, imagePath: null, allergens: [], tags: [], soldOut: true },
+      { id: "o3", name: "Izgara köfte", description: "Piyaz ve közlenmiş biberle", priceKurus: 26500, imagePath: null, allergens: [], tags: ["şefin önerisi"], soldOut: false, ...NO_EXTRAS },
+      { id: "o4", name: "Tavuk şiş", description: "Lavaş ve sumaklı soğanla", priceKurus: 22000, imagePath: null, allergens: [], tags: [], soldOut: true, ...NO_EXTRAS },
     ],
   },
 ];
@@ -67,6 +79,10 @@ export function AppearanceEditor({ data }: { data: Data }) {
     menuCorners: r.menuCorners as Corners,
     welcomeText: r.welcomeText ?? "",
     instagram: r.instagram ?? "",
+    googleReviewUrl: r.googleReviewUrl ?? "",
+    yemeksepetiUrl: r.yemeksepetiUrl ?? "",
+    getirUrl: r.getirUrl ?? "",
+    trendyolUrl: r.trendyolUrl ?? "",
   };
   const [form, setForm] = useState(initial);
   const [saved, setSaved] = useState(initial);
@@ -88,6 +104,11 @@ export function AppearanceEditor({ data }: { data: Data }) {
         ...form,
         welcomeText: form.welcomeText.trim() || null,
         instagram: instagramHandle(form.instagram) || null,
+        googleReviewUrl: form.googleReviewUrl.trim() || null,
+        yemeksepetiUrl: form.yemeksepetiUrl.trim() || null,
+        getirUrl: form.getirUrl.trim() || null,
+        trendyolUrl: form.trendyolUrl.trim() || null,
+        menuLanguages: base?.restaurant.menuLanguages ?? [],
       },
       branch: base?.branch ?? {
         name: "Örnek şube",
@@ -189,6 +210,30 @@ export function AppearanceEditor({ data }: { data: Data }) {
           </Field>
           <Field label="Instagram" htmlFor="a-ig" error={errors.instagram} hint="Kullanıcı adı ya da profil bağlantısı">
             <Input id="a-ig" value={form.instagram} onChange={(e) => set("instagram", e.target.value)} placeholder="@restoraniniz" maxLength={200} />
+          </Field>
+        </Panel>
+
+        <Panel
+          title="Yorum ve paket servis bağlantıları"
+          description="Menünün sonunda düğme olarak görünür. Boş bıraktığınız görünmez."
+          bodyClassName="grid gap-4 p-[18px] md:grid-cols-2"
+        >
+          <Field
+            label="Google yorum bağlantısı"
+            htmlFor="a-google"
+            error={errors.googleReviewUrl}
+            hint="Google İşletme Profili → Yorum iste → bağlantıyı kopyala"
+          >
+            <Input id="a-google" type="url" inputMode="url" value={form.googleReviewUrl} onChange={(e) => set("googleReviewUrl", e.target.value)} placeholder="https://g.page/r/…" maxLength={500} />
+          </Field>
+          <Field label="Yemeksepeti" htmlFor="a-ys" error={errors.yemeksepetiUrl}>
+            <Input id="a-ys" type="url" inputMode="url" value={form.yemeksepetiUrl} onChange={(e) => set("yemeksepetiUrl", e.target.value)} placeholder="https://www.yemeksepeti.com/restaurant/…" maxLength={500} />
+          </Field>
+          <Field label="Getir" htmlFor="a-getir" error={errors.getirUrl}>
+            <Input id="a-getir" type="url" inputMode="url" value={form.getirUrl} onChange={(e) => set("getirUrl", e.target.value)} placeholder="https://getir.com/yemek/restoran/…" maxLength={500} />
+          </Field>
+          <Field label="Trendyol Yemek" htmlFor="a-ty" error={errors.trendyolUrl}>
+            <Input id="a-ty" type="url" inputMode="url" value={form.trendyolUrl} onChange={(e) => set("trendyolUrl", e.target.value)} placeholder="https://www.trendyol.com/yemek/…" maxLength={500} />
           </Field>
         </Panel>
 

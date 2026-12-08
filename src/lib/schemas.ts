@@ -70,16 +70,68 @@ export const categoryUpdateSchema = z.object({
   isVisible: z.boolean().optional(),
 });
 
-export const menuItemSchema = z.object({
+const minuteOfDay = z.number().int().min(0).max(1440);
+
+/** Saatli fırsat alanları. Aralık boşsa (başlangıç/bitiş null) fırsat yoktur. */
+const campaignFields = {
+  campaignLabel: z.string().trim().max(40, "Fırsat adı en fazla 40 karakter").nullable().transform((v) => v || null),
+  campaignPriceKurus: kurusSchema.nullable(),
+  campaignDays: z.array(z.number().int().min(1).max(7)).max(7).transform((l) => [...new Set(l)].sort((a, b) => a - b)),
+  campaignStart: minuteOfDay.nullable(),
+  campaignEnd: minuteOfDay.nullable(),
+  campaignOnly: z.boolean(),
+};
+
+const menuItemShape = {
   name: name("Ürün adı", 100),
   description: z.string().trim().max(500, "Açıklama en fazla 500 karakter olabilir").optional().transform((d) => d || null),
   priceKurus: kurusSchema,
-  allergens: z.array(z.enum(ALLERGENS)).max(ALLERGENS.length).default([]).transform((l) => [...new Set(l)]),
-  tags: tagList.default([]),
-  isVisible: z.boolean().default(true),
-});
-export const menuItemCreateSchema = menuItemSchema.extend({ categoryId: id });
-export const menuItemUpdateSchema = menuItemSchema.partial();
+  allergens: z.array(z.enum(ALLERGENS)).max(ALLERGENS.length).transform((l) => [...new Set(l)]),
+  tags: tagList,
+  isVisible: z.boolean(),
+  ...campaignFields,
+};
+
+function checkCampaign(
+  v: { campaignStart?: number | null; campaignEnd?: number | null; campaignPriceKurus?: number | null; priceKurus?: number },
+  ctx: z.RefinementCtx,
+) {
+  const hasStart = v.campaignStart !== undefined && v.campaignStart !== null;
+  const hasEnd = v.campaignEnd !== undefined && v.campaignEnd !== null;
+  if (hasStart !== hasEnd) {
+    ctx.addIssue({ code: "custom", path: ["campaignStart"], message: "Fırsat için başlangıç ve bitiş saatini birlikte girin" });
+  } else if (hasStart && v.campaignStart === v.campaignEnd) {
+    ctx.addIssue({ code: "custom", path: ["campaignEnd"], message: "Bitiş saati başlangıçtan farklı olmalı" });
+  }
+  if (
+    v.campaignPriceKurus != null &&
+    v.priceKurus !== undefined &&
+    v.campaignPriceKurus >= v.priceKurus
+  ) {
+    ctx.addIssue({ code: "custom", path: ["campaignPriceKurus"], message: "Fırsat fiyatı normal fiyattan düşük olmalı" });
+  }
+}
+
+export const menuItemSchema = z
+  .object({
+    ...menuItemShape,
+    allergens: menuItemShape.allergens.default([]),
+    tags: tagList.default([]),
+    isVisible: z.boolean().default(true),
+    campaignLabel: campaignFields.campaignLabel.default(null),
+    campaignPriceKurus: campaignFields.campaignPriceKurus.default(null),
+    campaignDays: campaignFields.campaignDays.default([]),
+    campaignStart: campaignFields.campaignStart.default(null),
+    campaignEnd: campaignFields.campaignEnd.default(null),
+    campaignOnly: z.boolean().default(false),
+  })
+  .superRefine(checkCampaign);
+export const menuItemCreateSchema = menuItemSchema.and(z.object({ categoryId: id }));
+/**
+ * Kısmi güncelleme: gönderilmeyen alan değişmez. Varsayılan değer YOK; aksi halde yalnızca
+ * "isVisible" gönderen hızlı düğme etiketleri/alerjenleri boş listeyle ezerdi.
+ */
+export const menuItemUpdateSchema = z.object(menuItemShape).partial().superRefine(checkCampaign);
 
 export const reorderSchema = z.object({
   parentId: id,
@@ -183,6 +235,24 @@ const instagramSchema = z
   .transform(instagramHandle)
   .pipe(z.string().regex(/^[A-Za-z0-9._]{0,30}$/, "Geçerli bir Instagram kullanıcı adı girin"))
   .transform((v) => v || null);
+/** Boş bırakılabilen https bağlantısı ("www.…" yazılırsa başına https:// eklenir) */
+const optionalLink = (label: string) =>
+  z
+    .string()
+    .trim()
+    .max(500, `${label} bağlantısı çok uzun`)
+    .transform((v) => (v && !/^https?:\/\//i.test(v) ? `https://${v}` : v))
+    .refine((v) => {
+      if (!v) return true;
+      try {
+        const u = new URL(v);
+        return (u.protocol === "https:" || u.protocol === "http:") && u.hostname.includes(".");
+      } catch {
+        return false;
+      }
+    }, `${label} için geçerli bir bağlantı girin`)
+    .transform((v) => v || null);
+
 export const appearanceSchema = z.object({
   primaryColor: hexColor,
   accentColor: hexColor,
@@ -191,6 +261,10 @@ export const appearanceSchema = z.object({
   menuCorners: z.enum(MENU_CORNERS),
   welcomeText: z.string().trim().max(300, "Karşılama yazısı en fazla 300 karakter olabilir").transform((v) => v || null),
   instagram: instagramSchema,
+  googleReviewUrl: optionalLink("Google yorum").default(""),
+  yemeksepetiUrl: optionalLink("Yemeksepeti").default(""),
+  getirUrl: optionalLink("Getir").default(""),
+  trendyolUrl: optionalLink("Trendyol Yemek").default(""),
 });
 export const restaurantCreateSchema = z.object({
   name: name("Restoran adı", 80),
