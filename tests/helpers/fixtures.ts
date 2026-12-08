@@ -15,6 +15,7 @@ export const TEST_PASSWORD = "Test.Sifre.123";
 const TABLES = [
   "AuditLog",
   "MenuVisitStat",
+  "AiUsageStat",
   "CustomerOrder",
   "Payment",
   "Discount",
@@ -164,6 +165,9 @@ export async function createRestaurantFixture(prefix: string) {
   const visitStat = await db.menuVisitStat.create({
     data: { restaurantId: rid, branchId: branch.id, day: new Date("2026-01-01T00:00:00Z"), hour: 12, source: "QR", count: 3 },
   });
+  const aiStat = await db.aiUsageStat.create({
+    data: { restaurantId: rid, day: new Date("2026-01-01T00:00:00Z"), feature: "DESCRIBE", requests: 2 },
+  });
   const audit = await db.auditLog.create({
     data: {
       restaurantId: rid,
@@ -194,6 +198,7 @@ export async function createRestaurantFixture(prefix: string) {
     payment,
     customerOrder,
     visitStat,
+    aiStat,
     audit,
   };
 }

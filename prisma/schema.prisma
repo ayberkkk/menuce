@@ -96,6 +96,7 @@ model Restaurant {
   memberships Membership[]
   branches    Branch[]
   menus       Menu[]
+  aiUsage     AiUsageStat[]
 }
 
 model Branch {
@@ -487,4 +488,27 @@ model MenuVisitStat {
   @@unique([id, restaurantId])
   @@unique([branchId, day, hour, source])
   @@index([restaurantId, day])
+}
+
+enum AiFeature {
+  DESCRIBE // tek ürün açıklaması
+  DESCRIBE_BULK // eksik açıklamalar (toplu)
+  TRANSLATE // menü çevirisi (30 satırlık parça başına bir istek)
+  IMPORT // fotoğraftan menü
+}
+
+/// Yapay zekâ kullanım sayacı: restoran × gün × özellik. İstek içeriği saklanmaz.
+model AiUsageStat {
+  id           String     @id @default(cuid())
+  restaurantId String
+  /// Türkiye saatine göre gün
+  day          DateTime   @db.Date
+  feature      AiFeature
+  requests     Int        @default(0)
+  failures     Int        @default(0)
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+
+  @@unique([id, restaurantId])
+  @@unique([restaurantId, day, feature])
+  @@index([day])
 }

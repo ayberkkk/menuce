@@ -24,10 +24,15 @@ export interface RestaurantRow {
   _count: { branches: number; users: number };
 }
 
+const numFmt = new Intl.NumberFormat("tr-TR");
+
 export function RestaurantTable({
   restaurants,
+  usage,
 }: {
   restaurants: RestaurantRow[];
+  /** Son 30 günde menü ziyareti ve yapay zekâ isteği (restoran kimliğine göre) */
+  usage?: Map<string, { visits30: number; ai30: number }>;
 }) {
   if (restaurants.length === 0) {
     return (
@@ -50,6 +55,16 @@ export function RestaurantTable({
             <th className="px-[18px] py-2.5 text-right">
               <MonoLabel>KULLANICI</MonoLabel>
             </th>
+            {usage && (
+              <>
+                <th className="px-[18px] py-2.5 text-right" title="Son 30 günde QR menü açılışı">
+                  <MonoLabel>ZİYARET 30G</MonoLabel>
+                </th>
+                <th className="hidden px-[18px] py-2.5 text-right md:table-cell" title="Son 30 günde yapay zekâ isteği">
+                  <MonoLabel>YZ 30G</MonoLabel>
+                </th>
+              </>
+            )}
             <th className="hidden px-[18px] py-2.5 sm:table-cell">
               <MonoLabel>OLUŞTURULMA</MonoLabel>
             </th>
@@ -87,6 +102,16 @@ export function RestaurantTable({
                 <td className="px-[18px] py-3 text-right tabular-nums">
                   {r._count.users}
                 </td>
+                {usage && (
+                  <>
+                    <td className="px-[18px] py-3 text-right tabular-nums">
+                      {numFmt.format(usage.get(r.id)?.visits30 ?? 0)}
+                    </td>
+                    <td className="hidden px-[18px] py-3 text-right tabular-nums md:table-cell">
+                      {numFmt.format(usage.get(r.id)?.ai30 ?? 0)}
+                    </td>
+                  </>
+                )}
                 <td className="hidden px-[18px] py-3 text-muted-foreground sm:table-cell">
                   {dateFmt.format(r.createdAt)}
                 </td>

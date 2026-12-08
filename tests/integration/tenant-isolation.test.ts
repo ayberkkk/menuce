@@ -32,6 +32,7 @@ const MODELS = [
   ["discount", "discount"],
   ["payment", "payment"],
   ["menuVisitStat", "visitStat"],
+  ["aiUsageStat", "aiStat"],
 ] as const;
 
 type Delegate = {

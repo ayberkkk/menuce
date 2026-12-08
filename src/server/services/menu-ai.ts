@@ -2,6 +2,7 @@ import "server-only";
 import { z } from "zod";
 import { isRateLimited, recordHit } from "@/lib/rate-limit";
 import { languageInfo, type MenuLanguage } from "@/lib/menu-languages";
+import { istanbulDateParts } from "@/lib/time";
 import type { TenantContext } from "@/server/auth/permissions";
 import { aiComplete, AiError, parseAiJson, type AiContent } from "@/server/ai/openrouter";
 import { withTenant } from "@/server/db/tenant";
@@ -28,6 +29,40 @@ function takeQuota(ctx: TenantContext, cost = 1) {
 
 type AiFn = (req: Parameters<typeof aiComplete>[0]) => Promise<string>;
 
+export type AiFeature = "DESCRIBE" | "DESCRIBE_BULK" | "TRANSLATE" | "IMPORT";
+
+/** Günlük kullanım sayacını artırır (süper yönetici paneli için). Sayaç hatası isteği bozmaz. */
+async function recordAiUsage(ctx: TenantContext, feature: AiFeature, ok: boolean, now = new Date()) {
+  const { year, month, day } = istanbulDateParts(now);
+  const date = `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+  const fail = ok ? 0 : 1;
+  try {
+    await withTenant(ctx, (db) =>
+      db.$executeRaw`
+        INSERT INTO "AiUsageStat" ("id", "restaurantId", "day", "feature", "requests", "failures")
+        VALUES (gen_random_uuid()::text, ${ctx.restaurantId}, ${date}::date, ${feature}::"AiFeature", 1, ${fail})
+        ON CONFLICT ("restaurantId", "day", "feature")
+        DO UPDATE SET "requests" = "AiUsageStat"."requests" + 1, "failures" = "AiUsageStat"."failures" + ${fail}`,
+    );
+  } catch (err) {
+    console.error("[ai] kullanım sayacı yazılamadı", err);
+  }
+}
+
+/** Model çağrısını sayaçla sarar: her istek (başarılı ya da hatalı) sayılır. */
+function tracked(ctx: TenantContext, feature: AiFeature, ai: AiFn): AiFn {
+  return async (req) => {
+    try {
+      const out = await ai(req);
+      await recordAiUsage(ctx, feature, true);
+      return out;
+    } catch (err) {
+      await recordAiUsage(ctx, feature, false);
+      throw err;
+    }
+  };
+}
+
 const STYLE = `Kurallar:
 - Türkçe, sade ve iştah açıcı; abartılı reklam dili, ünlem ve emoji yok.
 - Tek cümle, en fazla 150 karakter.
@@ -49,6 +84,7 @@ export async function suggestDescription(ctx: TenantContext, input: z.input<type
   assertAdmin(ctx);
   const d = describeInputSchema.parse(input);
   takeQuota(ctx);
+  const call = tracked(ctx, "DESCRIBE", ai);
   const facts = [
     `Ürün: ${d.name}`,
     d.category && `Kategori: ${d.category}`,
@@ -57,7 +93,7 @@ export async function suggestDescription(ctx: TenantContext, input: z.input<type
   ]
     .filter(Boolean)
     .join("\n");
-  const text = await ai({
+  const text = await call({
     system: `Bir restoranın QR menüsü için ürün açıklaması yazıyorsun.\n${STYLE}\nYalnızca açıklama cümlesini yaz; tırnak, başlık ya da açıklama ekleme.`,
     user: facts,
     maxTokens: 120,
@@ -81,8 +117,9 @@ export async function suggestMissingDescriptions(ctx: TenantContext, menuId: str
   });
   if (items.length === 0) return [];
   takeQuota(ctx, 2);
+  const call = tracked(ctx, "DESCRIBE_BULK", ai);
   const list = items.map((i, n) => ({ n: n + 1, urun: i.name, kategori: i.category.name, ...(i.tags.length && { etiket: i.tags }) }));
-  const text = await ai({
+  const text = await call({
     system: `Bir restoranın QR menüsündeki ürünlere açıklama yazıyorsun.\n${STYLE}\nYanıtı yalnızca JSON olarak ver: [{"n": 1, "aciklama": "…"}, …]. Her ürün için bir satır.`,
     user: JSON.stringify(list),
     maxTokens: 120 * items.length + 200,
@@ -143,11 +180,12 @@ export async function suggestTranslations(
   const chunks: Entry[][] = [];
   for (let i = 0; i < entries.length; i += CHUNK) chunks.push(entries.slice(i, i + CHUNK));
   takeQuota(ctx, chunks.length);
+  const call = tracked(ctx, "TRANSLATE", ai);
 
   const out = new Map<string, { ad?: string; aciklama?: string }>();
   for (const chunk of chunks) {
     const input = chunk.map((e, n) => ({ n: n + 1, ad: e.tr, ...(e.aciklama && { aciklama: e.aciklama }) }));
-    const text = await ai({
+    const text = await call({
       system: `You translate a Turkish restaurant menu into ${info.english}.
 Rules:
 - Translate naturally for restaurant guests; keep it short like a real menu.
@@ -193,6 +231,7 @@ export async function readMenuFromImages(ctx: TenantContext, images: { mime: str
   if (images.length === 0) throw new ValidationError("En az bir fotoğraf seçin");
   if (images.length > 4) throw new ValidationError("Tek seferde en fazla 4 fotoğraf");
   takeQuota(ctx, 3);
+  const call = tracked(ctx, "IMPORT", ai);
   const content: AiContent = [
     {
       type: "text",
@@ -200,7 +239,7 @@ export async function readMenuFromImages(ctx: TenantContext, images: { mime: str
     },
     ...images.map((img) => ({ type: "image_url" as const, image_url: { url: `data:${img.mime};base64,${img.base64}` } })),
   ];
-  const text = await ai({
+  const text = await call({
     system: `Bir menü fotoğrafını yapılandırılmış veriye dönüştürüyorsun.
 Kurallar:
 - Yalnızca fotoğrafta gerçekten yazanı al; okunmayan ürünü ya da fiyatı uydurma, atla.

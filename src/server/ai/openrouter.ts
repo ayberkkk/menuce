@@ -17,6 +17,8 @@ const DEFAULT_MODEL = "google/gemma-4-31b-it:free";
 const FALLBACK_MODEL = "openrouter/free";
 
 export const aiEnabled = () => !!process.env.OPENROUTER_API_KEY;
+/** Kullanılan model (panelde göstermek için) */
+export const aiModel = () => process.env.OPENROUTER_MODEL?.trim() || DEFAULT_MODEL;
 
 export type AiContent = string | ({ type: "text"; text: string } | { type: "image_url"; image_url: { url: string } })[];
 

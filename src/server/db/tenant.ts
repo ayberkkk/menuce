@@ -29,6 +29,7 @@ export const TENANT_MODELS = new Set<string>([
   "Payment",
   "CustomerOrder",
   "MenuVisitStat",
+  "AiUsageStat",
 ]);
 // Restaurant, User ve AuditLog bu listede değil: yalnızca RLS ile korunurlar.
 // (User/AuditLog'da restaurantId null olabilir; Restaurant'ın anahtarı id'dir.)
