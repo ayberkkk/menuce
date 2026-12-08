@@ -214,7 +214,7 @@ export default async function HomePage() {
           <SiteBrand />
           <div className="lp-links">
             <a href="#ozellikler">Özellikler</a>
-            <Link href="/yapay-zeka">Yapay zekâ</Link>
+            <a href="#yapay-zeka">Yapay zekâ</a>
             <a href="#nasil">Nasıl çalışır</a>
             <a href="#ekranlar">Ekranlar</a>
             <a href="#fiyat">Ücretsiz</a>
@@ -544,7 +544,7 @@ export default async function HomePage() {
           <nav aria-label="Ürün">
             <p className="lp-foot-h">Ürün</p>
             <a href="#ozellikler">Özellikler</a>
-            <Link href="/yapay-zeka">Yapay zekâ</Link>
+            <a href="#yapay-zeka">Yapay zekâ</a>
             <a href="#nasil">Nasıl çalışır</a>
             <a href="#ekranlar">Ekranlar</a>
             <a href="#fiyat">Ücretsiz</a>

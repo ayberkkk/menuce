@@ -12,6 +12,10 @@ const nextConfig: NextConfig = {
   serverExternalPackages: ["@node-rs/argon2", "sharp"],
   // Yanıtlarda "X-Powered-By: Next.js" gönderilmez
   poweredByHeader: false,
+  // Yapay zekâ ayrı sayfadan ana sayfadaki bölüme taşındı; eski bağlantılar bozulmasın
+  async redirects() {
+    return [{ source: "/yapay-zeka", destination: "/#yapay-zeka", permanent: true }];
+  },
   async headers() {
     return [
       {
