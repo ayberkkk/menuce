@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import "@/components/site/site.css";
 import { MenuceLogo, SiteBrand } from "@/components/site/brand";
+import { AiShowcase } from "@/components/site/ai-showcase";
 import { Reveal } from "@/components/site/reveal";
 import { ContactForm } from "@/components/site/contact-form";
 import { getAuthContext } from "@/server/auth/session";
@@ -213,6 +214,7 @@ export default async function HomePage() {
           <SiteBrand />
           <div className="lp-links">
             <a href="#ozellikler">Özellikler</a>
+            <Link href="/yapay-zeka">Yapay zekâ</Link>
             <a href="#nasil">Nasıl çalışır</a>
             <a href="#ekranlar">Ekranlar</a>
             <a href="#fiyat">Ücretsiz</a>
@@ -350,6 +352,9 @@ export default async function HomePage() {
           ))}
         </div>
       </section>
+
+      {/* Yapay zekâ */}
+      <AiShowcase />
 
       {/* 04 Ekranlar */}
       <section className="lp-sec" id="ekranlar">
@@ -539,6 +544,7 @@ export default async function HomePage() {
           <nav aria-label="Ürün">
             <p className="lp-foot-h">Ürün</p>
             <a href="#ozellikler">Özellikler</a>
+            <Link href="/yapay-zeka">Yapay zekâ</Link>
             <a href="#nasil">Nasıl çalışır</a>
             <a href="#ekranlar">Ekranlar</a>
             <a href="#fiyat">Ücretsiz</a>
